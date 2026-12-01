@@ -12,8 +12,17 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
+    # Bound to 127.0.0.1 so it's only reachable from the server itself (for local
+    # debugging / pg_dump). Docker writes its own iptables rules, so a plain "5433:5432"
+    # would be open to the whole network no matter what ufw says.
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monitoring -d monitoring"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   backend:
 
@@ -23,7 +32,8 @@ services:
     restart: unless-stopped
 
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/monitoring
@@ -37,23 +47,45 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
       # Push a notification to this ntfy.sh topic on every status change. Blank = off.
       NTFY_TOPIC: ${NTFY_TOPIC:-}
+      # Health checks must target the host, not this container's own localhost.
+      # host.docker.internal is mapped to the host by extra_hosts below. Note that
+      # ports published only on 127.0.0.1 are NOT reachable this way.
+      HEALTH_CHECK_HOST: host.docker.internal
       HOST_PROC_PATH: /host/proc
-      HOST_ROOT_PATH: /host/root
+      # Any directory on the host's root filesystem works for disk usage.
+      HOST_ROOT_PATH: /host/update-notifier
+      UPDATES_FILE: /host/update-notifier/updates-available
       DOCKER_SOCKET_PATH: /var/run/docker.sock
+      # Cap the heap: without a container memory limit the JVM sizes itself off the
+      # host's total RAM, which is far more than this app needs.
+      JAVA_TOOL_OPTIONS: -Xmx384m
 
-    # Host access for the system-metrics / container-list features. All read-only,
-    # but still a real trust boundary: a compromised backend container can read
-    # anything under the host filesystem and inspect (not just list) any container
-    # on the box via the Docker API. Comment these out if you'd rather keep this
-    # container scoped to just its own stack -- host metrics and the container
-    # list will just come back empty instead of failing.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    # Host access for the system-metrics / container-list / server-checks features.
+    # All read-only, and limited to what those features read: /proc for CPU/memory/
+    # uptime, Ubuntu's update-notifier directory for pending updates (and, since it
+    # lives on /, for disk usage), and the Docker socket for the container list.
+    # The socket is the big one: even mounted :ro it gives full Docker API access.
+    # Comment these out to keep this container scoped to its own stack -- those
+    # panels will just come back empty instead of failing.
     volumes:
       - /proc:/host/proc:ro
-      - /:/host/root:ro
+      - /var/lib/update-notifier:/host/update-notifier:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
 
+    # Only for direct API debugging on the server itself; Nginx reaches the
+    # backend over the Compose network.
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8081/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
   frontend:
 
@@ -63,10 +95,19 @@ services:
     restart: unless-stopped
 
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
+    # Published on all interfaces on purpose: the Cloudflare Tunnel and the
+    # dashboard's own health check (via host.docker.internal) both need to reach it.
     ports:
       - "4200:80"
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
 volumes:
   postgres-data:

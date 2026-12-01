@@ -53,6 +53,9 @@ pipeline {
             steps {
                 sh 'docker compose down'
                 sh 'docker compose up --build -d'
+                // Build cache grows with every deploy of every project on this host
+                // (it was ~12 GB). Keep the last week's layers so rebuilds stay fast.
+                sh 'docker builder prune -f --filter until=168h'
             }
         }
 
