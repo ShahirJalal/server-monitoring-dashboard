@@ -39,12 +39,17 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/monitoring
       SPRING_DATASOURCE_USERNAME: monitoring
       SPRING_DATASOURCE_PASSWORD: monitoring123
-      # Admin login for create/update/delete -- override via a git-ignored
-      # .env file in production. See .env.example.
+      # Admin login for create/update/delete. No default password on purpose:
+      # compose refuses to start without one, so the site can never go live with a
+      # guessable login. Set it in .env locally (see .env.example); in production
+      # the Jenkinsfile loads ~/server-monitoring-dashboard.env.
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
-      # Only matters for direct (non-proxied) API access -- see DEPLOYMENT.md section 7.
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set (see .env.example)}
+      # Origins allowed to send logins and writes. The browser's Origin is checked
+      # even through the Nginx proxy, so the public domain must be listed or every
+      # login fails with "Invalid CORS request". It's the default so a missing
+      # env file can't lock you out.
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://dashboard.shahirjalal.com,http://localhost:4200}
       # Push a notification to this ntfy.sh topic on every status change. Blank = off.
       NTFY_TOPIC: ${NTFY_TOPIC:-}
       # Health checks must target the host, not this container's own localhost.

@@ -152,9 +152,14 @@ same public-read rule as the rest of `/api/applications`):
 A single admin account guards create/update/delete; the list itself stays public
 so the dashboard can be shared as a read-only status page.
 
-- Configured via `ADMIN_USERNAME` / `ADMIN_PASSWORD` env vars (local default:
-  `admin` / `admin123` -- **override these before deploying anywhere public**,
-  see [.env.example](.env.example)).
+- Configured via `ADMIN_USERNAME` / `ADMIN_PASSWORD` env vars. Docker Compose
+  has no default password and refuses to start without one (see
+  [.env.example](.env.example)). In production they live in
+  `~/server-monitoring-dashboard.env` on the server, outside the Jenkins
+  workspace, and the Jenkinsfile loads that file before deploying.
+- `CORS_ALLOWED_ORIGINS` must include the public domain: the browser's `Origin`
+  is checked even through the Nginx proxy, and a missing entry makes every login
+  fail with `403 Invalid CORS request`. The compose default includes it.
 - Session-cookie based (not JWT): `/api/auth/login` starts a server session,
   `/api/auth/logout` ends it.
 - CSRF protection via Spring Security's cookie pattern (`XSRF-TOKEN` cookie +
@@ -214,8 +219,8 @@ cd backend
 ./mvnw clean package -DskipTests
 cd ..
 
-# 2. (optional) copy .env.example to .env and set real admin credentials --
-#    otherwise it falls back to admin/admin123, fine for a local try-out
+# 2. Copy .env.example to .env and set an admin password (required --
+#    compose won't start without ADMIN_PASSWORD)
 cp .env.example .env
 
 # 3. Build and start everything

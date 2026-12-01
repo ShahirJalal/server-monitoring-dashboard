@@ -1,3 +1,15 @@
+// Secrets live in ~/server-monitoring-dashboard.env on the server, outside the
+// workspace, so a fresh clone can't wipe them. The deploy fails if the file is
+// missing rather than starting with default credentials.
+def loadEnv = '''
+    ENV_FILE="$HOME/server-monitoring-dashboard.env"
+    if [ ! -f "$ENV_FILE" ]; then
+        echo "Missing $ENV_FILE -- see .env.example" >&2
+        exit 1
+    fi
+    set -a; . "$ENV_FILE"; set +a
+'''
+
 pipeline {
     agent {
         label 'home-server'
@@ -51,8 +63,8 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                sh 'docker compose down'
-                sh 'docker compose up --build -d'
+                sh loadEnv + 'docker compose down'
+                sh loadEnv + 'docker compose up --build -d'
                 // Build cache grows with every deploy of every project on this host
                 // (it was ~12 GB). Keep the last week's layers so rebuilds stay fast.
                 sh 'docker builder prune -f --filter until=168h'

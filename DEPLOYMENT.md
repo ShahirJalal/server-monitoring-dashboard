@@ -385,9 +385,17 @@ Reuse checklist for a new service:
 4. For real secrets (prod passwords, API keys), don't commit them even as "defaults" — this project's `monitoring123` default is fine for a home-lab db with no external exposure, but swap to an `.env` file (git-ignored, see §9) + `env_file:` in Compose for anything sensitive.
 
 This project follows its own checklist for the admin login it added: `docker-compose.yml`
-reads `ADMIN_USERNAME`/`ADMIN_PASSWORD` from the shell environment with local-only
-defaults (`${ADMIN_USERNAME:-admin}`), and a committed `.env.example` documents what
-a real deployment needs to override in a git-ignored `.env` file.
+reads `ADMIN_USERNAME`/`ADMIN_PASSWORD` from the shell environment, and
+`ADMIN_PASSWORD` has **no default** (`${ADMIN_PASSWORD:?...}`), so compose refuses to
+start rather than go live with a guessable login. A committed `.env.example`
+documents the variables.
+
+Keep production secrets **outside the Jenkins workspace**. This project once kept
+them in a git-ignored `.env` inside the workspace; when the workspace was re-cloned
+the file vanished, the next deploy silently fell back to defaults (`admin123`, and a
+CORS list without the public domain, which broke every login). The fix: a
+`~/server-monitoring-dashboard.env` file (chmod 600) that the Jenkinsfile sources
+before `docker compose`, failing the build if it's missing.
 
 ---
 
