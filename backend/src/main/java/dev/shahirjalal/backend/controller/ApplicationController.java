@@ -3,7 +3,10 @@ package dev.shahirjalal.backend.controller;
 import dev.shahirjalal.backend.dto.ApplicationRequest;
 import dev.shahirjalal.backend.entity.ApplicationEntity;
 import dev.shahirjalal.backend.entity.StatusEvent;
+import dev.shahirjalal.backend.dto.UptimeSummary;
 import dev.shahirjalal.backend.service.ApplicationService;
+import dev.shahirjalal.backend.service.HealthCheckService;
+import dev.shahirjalal.backend.service.UptimeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,10 +20,30 @@ import java.util.List;
 public class ApplicationController {
 
     private final ApplicationService applicationService;
+    private final UptimeService uptimeService;
+    private final HealthCheckService healthCheckService;
 
     @GetMapping
     public List<ApplicationEntity> getAllApplications() {
         return applicationService.findAll();
+    }
+
+    /** 7-day uptime and a 24h status strip for every application. Public, like the list. */
+    @GetMapping("/uptime")
+    public List<UptimeSummary> getUptime() {
+        return uptimeService.summarizeAll();
+    }
+
+    /** Latest status changes across all applications. */
+    @GetMapping("/events")
+    public List<StatusEvent> getRecentEvents() {
+        return applicationService.getRecentEvents();
+    }
+
+    /** Runs a health check right away instead of waiting for the next scheduled one. */
+    @PostMapping("/{id}/check")
+    public ApplicationEntity checkNow(@PathVariable Long id) {
+        return healthCheckService.checkNow(id);
     }
 
     @GetMapping("/{id}")

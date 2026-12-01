@@ -105,6 +105,25 @@ class ApplicationServiceImplTest {
         assertThat(result.getName()).isEqualTo("new");
         assertThat(result.getDescription()).isEqualTo("new-desc");
         assertThat(result.getPort()).isEqualTo(2);
+        // A new port means the old status no longer applies.
+        assertThat(result.getStatus()).isEqualTo(Status.UNKNOWN);
+    }
+
+    @Test
+    void update_withSameTarget_keepsStatus() {
+
+        ApplicationEntity existing = ApplicationEntity.builder()
+                .id(1L).name("old").port(1).status(Status.RUNNING).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApplicationRequest request = new ApplicationRequest();
+        request.setName("renamed");
+        request.setPort(1);
+
+        ApplicationEntity result = service.update(1L, request);
+
+        assertThat(result.getName()).isEqualTo("renamed");
         assertThat(result.getStatus()).isEqualTo(Status.RUNNING);
     }
 

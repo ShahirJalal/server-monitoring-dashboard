@@ -19,4 +19,7 @@ public interface ApplicationService {
     void delete(Long id);
 
     List<StatusEvent> getHistory(Long id);
+
+    /** The latest status changes across all applications, newest first. */
+    List<StatusEvent> getRecentEvents();
 }
