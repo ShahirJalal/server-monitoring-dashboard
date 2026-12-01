@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 
 import { ApplicationService } from './application.service';
-import { Application } from '../models/application';
+import { Application, ApplicationRequest } from '../models/application';
 
 describe('ApplicationService', () => {
 
@@ -41,12 +41,19 @@ describe('ApplicationService', () => {
 
   it('updateApplication PUTs to /api/applications/:id', () => {
 
-    const app: Application = { name: 'api', description: '', port: 8080, status: 'RUNNING' };
+    const app: ApplicationRequest = { name: 'api', description: '', port: 8080, checkType: 'TCP', healthPath: '' };
 
     service.updateApplication(1, app).subscribe();
 
     const req = httpMock.expectOne('/api/applications/1');
     expect(req.request.method).toBe('PUT');
-    req.flush({ ...app, id: 1 });
+    req.flush({ ...app, id: 1, status: 'RUNNING' });
+  });
+
+  it('checkNow POSTs to /api/applications/:id/check', () => {
+    service.checkNow(3).subscribe();
+    const req = httpMock.expectOne('/api/applications/3/check');
+    expect(req.request.method).toBe('POST');
+    req.flush({ id: 3, name: 'api', description: '', port: 1, status: 'RUNNING' });
   });
 });
