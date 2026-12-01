@@ -40,4 +40,7 @@ public class StatusEvent {
 
     @Column(nullable = false)
     private Instant occurredAt;
+
+    /** What the check saw, e.g. "HTTP 503 in 2410ms" or "Connection refused". */
+    private String detail;
 }
