@@ -1,1 +1,110 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Global styles shared across components. Kept here rather than per component
+ * because the status colours, pills and timelines are used in several places, and
+ * Angular's per-component style budget is small (angular.json: 2kB warn).
+ */
+
+:root {
+  /* Status palette (validated for contrast on white). */
+  --status-running: #0ca30c;
+  --status-degraded: #e0a000;
+  --status-stopped: #d03b3b;
+  --status-unknown: #898781;
+  --track: #e1e0d9;
+  --text-secondary: #52514e;
+  --page-bg: #f4f6f9;
+}
+
+body {
+  background: var(--page-bg);
+}
+
+.card {
+  border: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- status dots & pills ---- */
+
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+  background: var(--status-unknown);
+  flex-shrink: 0;
+}
+
+.dot-RUNNING { background: var(--status-running); }
+.dot-DEGRADED { background: var(--status-degraded); }
+.dot-STOPPED { background: var(--status-stopped); }
+.dot-UNKNOWN { background: var(--status-unknown); }
+
+.status-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pill-RUNNING { background: #d1e7dd; color: #0f5132; }
+.pill-DEGRADED { background: #fff3cd; color: #664d03; }
+.pill-STOPPED { background: #f8d7da; color: #842029; }
+.pill-UNKNOWN { background: #e9ecef; color: #495057; }
+
+.check-chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  background: #eef1f5;
+  border-radius: 4px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+/* ---- timelines (recent events, per-app history) ---- */
+
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.timeline li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid #eee;
+  font-size: 0.9rem;
+}
+
+.timeline li:last-child {
+  border-bottom: 0;
+}
+
+.timeline time {
+  color: #6c757d;
+  font-size: 0.8rem;
+  min-width: 96px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- simple modal (Bootstrap's CSS, without its JS) ---- */
+
+.modal-backdrop-lite {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1050;
+}
+
+.modal.d-block {
+  z-index: 1055;
+}

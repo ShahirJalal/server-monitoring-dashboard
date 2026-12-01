@@ -32,6 +32,20 @@
 
         </div>
 
+        <div class="meter" *ngIf="buildCacheMeter as meter">
+            <div class="meter-header">
+                <span class="meter-label">{{ meter.label }}</span>
+                <span class="meter-detail">{{ meter.detail }}</span>
+            </div>
+            <div class="meter-track">
+                <div class="meter-fill"
+                     [class.severity-good]="meter.severity === 'good'"
+                     [class.severity-warning]="meter.severity === 'warning'"
+                     [style.width.%]="meter.percent ?? 0">
+                </div>
+            </div>
+        </div>
+
     </div>
 
 </div>

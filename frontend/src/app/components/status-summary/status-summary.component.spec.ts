@@ -40,9 +40,21 @@ describe('StatusSummaryComponent', () => {
     expect(slices.find(s => s.status === 'STOPPED')?.percent).toBe(25);
   });
 
+  it('counts degraded apps and averages uptime over apps with history', () => {
+    component.applications = [...apps, { id: 5, name: 'e', description: '', port: 5, status: 'DEGRADED' }];
+    component.uptime = [
+      { applicationId: 1, uptimePercent7d: 100, last24h: [] },
+      { applicationId: 2, uptimePercent7d: 90, last24h: [] },
+      { applicationId: 3, uptimePercent7d: null, last24h: [] },
+    ];
+    expect(component.degraded()).toBe(1);
+    expect(component.averageUptime()).toBe(95);
+  });
+
   it('handles an empty list without dividing by zero', () => {
     component.applications = [];
     expect(component.total()).toBe(0);
     expect(component.slices()).toEqual([]);
+    expect(component.averageUptime()).toBeNull();
   });
 });

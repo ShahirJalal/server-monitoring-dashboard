@@ -2,7 +2,8 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription, interval, startWith, switchMap } from 'rxjs';
 import { SystemService } from '../../services/system.service';
-import { HostMetrics } from '../../models/system';
+import { DockerUsage, HostMetrics } from '../../models/system';
+import { formatBytes } from '../../utils/format';
 
 type Severity = 'good' | 'warning' | 'critical';
 
@@ -16,6 +17,8 @@ interface Meter {
 const POLL_INTERVAL_MS = 15000;
 const WARNING_THRESHOLD = 70;
 const CRITICAL_THRESHOLD = 90;
+/** Matches the backend's server check: warn once this much build cache is reclaimable. */
+const BUILD_CACHE_WARN_BYTES = 5 * 1024 ** 3;
 
 @Component({
   selector: 'app-host-metrics',
@@ -27,12 +30,20 @@ const CRITICAL_THRESHOLD = 90;
 export class HostMetricsComponent implements OnInit, OnDestroy {
 
   metrics: HostMetrics | null = null;
+  dockerUsage: DockerUsage | null = null;
   loading = true;
   private subscription?: Subscription;
 
   constructor(private systemService: SystemService) { }
 
   ngOnInit(): void {
+
+    // Expensive on the Docker side and slow to change, so fetched once rather than polled.
+    this.systemService.getDockerUsage().subscribe({
+      next: usage => this.dockerUsage = usage,
+      error: () => this.dockerUsage = null
+    });
+
     this.subscription = interval(POLL_INTERVAL_MS).pipe(
       startWith(0),
       switchMap(() => this.systemService.getMetrics())
@@ -85,6 +96,20 @@ export class HostMetricsComponent implements OnInit, OnDestroy {
     ];
   }
 
+  /** Reclaimable build cache, drawn as a share of the disk. Null if unavailable. */
+  get buildCacheMeter(): Meter | null {
+    const reclaimable = this.dockerUsage?.buildCacheReclaimableBytes;
+    if (reclaimable == null) {
+      return null;
+    }
+    return {
+      label: 'Docker build cache',
+      percent: this.ratio(reclaimable, this.metrics?.diskTotalBytes ?? null),
+      detail: `${this.formatBytes(reclaimable)} reclaimable`,
+      severity: reclaimable >= BUILD_CACHE_WARN_BYTES ? 'warning' : 'good'
+    };
+  }
+
   get diskWarning(): Meter | null {
     const disk = this.meters.find(m => m.label === 'Disk');
     return disk && disk.percent !== null && disk.percent >= WARNING_THRESHOLD ? disk : null;
@@ -121,17 +146,7 @@ export class HostMetricsComponent implements OnInit, OnDestroy {
   }
 
   private formatBytes(bytes: number | null): string {
-
-    if (bytes == null) {
-      return 'unavailable';
-    }
-
-    const gb = bytes / (1024 * 1024 * 1024);
-    if (gb >= 1) {
-      return `${gb.toFixed(1)} GB`;
-    }
-
-    const mb = bytes / (1024 * 1024);
-    return `${mb.toFixed(0)} MB`;
+    return formatBytes(bytes);
   }
+
 }
