@@ -122,7 +122,8 @@ public class DockerClientService {
                         node.path("State").asText("unknown"),
                         status,
                         parseHealth(status),
-                        parsePorts(node.path("Ports"))));
+                        parsePorts(node.path("Ports")),
+                        node.path("Labels").path("com.docker.compose.project").asText(null)));
             }
 
         } catch (IOException ex) {

@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ServerChecksServiceTest {
 
     private static DockerContainerInfo container(String name, String image, String health, PortBinding... ports) {
-        return new DockerContainerInfo("id", name, image, "running", "Up 5 days", health, List.of(ports));
+        return new DockerContainerInfo("id", name, image, "running", "Up 5 days", health, List.of(ports), null);
     }
 
     @Test
