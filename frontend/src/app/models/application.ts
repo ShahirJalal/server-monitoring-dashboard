@@ -11,6 +11,8 @@ export interface Application {
   /** Null on rows created before check types existed; treated as TCP. */
   checkType?: CheckType | null;
   healthPath?: string | null;
+  /** Comma-separated codes that count as healthy, e.g. "401". Null = any 2xx/3xx. */
+  healthyStatusCodes?: string | null;
   lastResponseMs?: number | null;
   lastCheckedAt?: string | null;
   lastStatusChangeAt?: string | null;
@@ -23,6 +25,7 @@ export interface ApplicationRequest {
   port: number;
   checkType: CheckType;
   healthPath: string;
+  healthyStatusCodes: string;
 }
 
 export interface UptimeSummary {

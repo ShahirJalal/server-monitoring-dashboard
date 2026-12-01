@@ -79,6 +79,22 @@ class ApplicationControllerTest {
 
     @Test
     @WithMockUser
+    void create_withInvalidHealthyCodes_returns400() throws Exception {
+
+        ApplicationRequest request = new ApplicationRequest();
+        request.setName("api");
+        request.setPort(8080);
+        request.setHealthyStatusCodes("401,abc");
+
+        mockMvc.perform(post("/api/applications")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser
     void create_withInvalidHealthPath_returns400() throws Exception {
 
         ApplicationRequest request = new ApplicationRequest();

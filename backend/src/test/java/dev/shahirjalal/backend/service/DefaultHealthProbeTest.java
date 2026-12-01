@@ -71,6 +71,27 @@ class DefaultHealthProbeTest {
     }
 
     @Test
+    void customHealthyCodes_acceptListedCodes_andRejectEverythingElse() {
+
+        // e.g. a backend that answers 401 to anonymous requests: alive, just locked.
+        ApplicationEntity expects503 = http("/broken");
+        expects503.setHealthyStatusCodes("401,503");
+        assertThat(probe.probe("127.0.0.1", expects503).status()).isEqualTo(Status.RUNNING);
+
+        // With a custom list, even a 200 is unexpected (e.g. an SPA fallback page).
+        ApplicationEntity expects401 = http("/ok");
+        expects401.setHealthyStatusCodes("401");
+        assertThat(probe.probe("127.0.0.1", expects401).status()).isEqualTo(Status.DEGRADED);
+    }
+
+    @Test
+    void parseCodes_handlesBlankAndSpacing() {
+        assertThat(DefaultHealthProbe.parseCodes(null)).isEmpty();
+        assertThat(DefaultHealthProbe.parseCodes(" ")).isEmpty();
+        assertThat(DefaultHealthProbe.parseCodes("401, 403")).containsExactlyInAnyOrder(401, 403);
+    }
+
+    @Test
     void slowResponse_isDegraded() {
         ProbeResult result = probe.probe("127.0.0.1", http("/slow"));
         assertThat(result.status()).isEqualTo(Status.DEGRADED);

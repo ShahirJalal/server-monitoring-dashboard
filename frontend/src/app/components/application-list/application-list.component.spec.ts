@@ -72,6 +72,8 @@ describe('ApplicationListComponent', () => {
   it('labels checks by type', () => {
     expect(component.checkLabel({ ...apps[0], checkType: 'HTTP', healthPath: '/api/health' })).toBe('HTTP /api/health');
     expect(component.checkLabel({ ...apps[0], checkType: null })).toBe('TCP');
+    expect(component.checkLabel({ ...apps[0], checkType: 'HTTP', healthPath: '/api/health', healthyStatusCodes: '401' }))
+      .toBe('HTTP /api/health → 401');
   });
 
   it('filters by search term across name and description', () => {

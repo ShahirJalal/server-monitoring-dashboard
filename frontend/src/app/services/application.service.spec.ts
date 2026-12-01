@@ -41,7 +41,7 @@ describe('ApplicationService', () => {
 
   it('updateApplication PUTs to /api/applications/:id', () => {
 
-    const app: ApplicationRequest = { name: 'api', description: '', port: 8080, checkType: 'TCP', healthPath: '' };
+    const app: ApplicationRequest = { name: 'api', description: '', port: 8080, checkType: 'TCP', healthPath: '', healthyStatusCodes: '' };
 
     service.updateApplication(1, app).subscribe();
 

@@ -114,6 +114,9 @@
                                                         {{ app.checkType === 'HTTP' ? 'GET :' + app.port + (app.healthPath || '/') : 'TCP :' + app.port }}
                                                     </span>
                                                 </div>
+                                                <div class="mt-1" *ngIf="app.checkType === 'HTTP'">
+                                                    Healthy codes: {{ app.healthyStatusCodes || 'any 2xx/3xx' }}
+                                                </div>
                                                 <div class="mt-1">Last checked: {{ relative(app.lastCheckedAt) }}</div>
                                                 <div class="mt-1">Last status change: {{ relative(app.lastStatusChangeAt) }}</div>
 

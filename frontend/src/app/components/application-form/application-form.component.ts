@@ -22,14 +22,19 @@ export class ApplicationFormComponent {
   @Input()
   set value(value: ApplicationRequest) {
     // A port of 0 means "not chosen yet": show an empty field rather than "0".
-    this.form = { ...value, port: value.port || null, healthPath: value.healthPath ?? '' };
+    this.form = {
+      ...value,
+      port: value.port || null,
+      healthPath: value.healthPath ?? '',
+      healthyStatusCodes: value.healthyStatusCodes ?? ''
+    };
   }
 
   @Output() save = new EventEmitter<ApplicationRequest>();
   @Output() cancel = new EventEmitter<void>();
 
   form: Omit<ApplicationRequest, 'port'> & { port: number | null } =
-    { name: '', description: '', port: null, checkType: 'HTTP', healthPath: '/' };
+    { name: '', description: '', port: null, checkType: 'HTTP', healthPath: '/', healthyStatusCodes: '' };
 
   get pathError(): string | null {
     const path = this.form.healthPath?.trim() ?? '';
@@ -39,11 +44,18 @@ export class ApplicationFormComponent {
     return null;
   }
 
+  get codesError(): string | null {
+    const codes = this.form.healthyStatusCodes?.trim() ?? '';
+    if (this.form.checkType !== 'HTTP' || codes === '') return null;
+    return /^[1-5]\d{2}(\s*,\s*[1-5]\d{2})*$/.test(codes) ? null : 'Use 3-digit codes separated by commas, e.g. 401,403';
+  }
+
   get valid(): boolean {
     const port = Number(this.form.port ?? NaN);
     return this.form.name.trim() !== ''
       && Number.isInteger(port) && port >= 1 && port <= 65535
-      && this.pathError === null;
+      && this.pathError === null
+      && this.codesError === null;
   }
 
   submit(): void {
@@ -52,7 +64,8 @@ export class ApplicationFormComponent {
       ...this.form,
       name: this.form.name.trim(),
       port: Number(this.form.port),
-      healthPath: this.form.checkType === 'HTTP' ? (this.form.healthPath?.trim() || '/') : ''
+      healthPath: this.form.checkType === 'HTTP' ? (this.form.healthPath?.trim() || '/') : '',
+      healthyStatusCodes: this.form.checkType === 'HTTP' ? (this.form.healthyStatusCodes?.trim() ?? '') : ''
     });
   }
 }

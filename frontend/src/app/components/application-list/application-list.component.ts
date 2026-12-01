@@ -35,7 +35,8 @@ const NEW_APPLICATION: ApplicationRequest = {
   description: '',
   port: 0,
   checkType: 'HTTP',
-  healthPath: '/'
+  healthPath: '/',
+  healthyStatusCodes: ''
 };
 
 @Component({
@@ -206,7 +207,9 @@ export class ApplicationListComponent implements OnInit, OnDestroy {
   }
 
   checkLabel(app: Application): string {
-    return app.checkType === 'HTTP' ? `HTTP ${app.healthPath || '/'}` : 'TCP';
+    if (app.checkType !== 'HTTP') return 'TCP';
+    const codes = app.healthyStatusCodes ? ` → ${app.healthyStatusCodes}` : '';
+    return `HTTP ${app.healthPath || '/'}${codes}`;
   }
 
   relative(iso: string | null | undefined): string {
@@ -275,7 +278,8 @@ export class ApplicationListComponent implements OnInit, OnDestroy {
       description: app.description ?? '',
       port: app.port,
       checkType: app.checkType ?? 'TCP',
-      healthPath: app.healthPath ?? ''
+      healthPath: app.healthPath ?? '',
+      healthyStatusCodes: app.healthyStatusCodes ?? ''
     };
     this.editingId = app.id ?? null;
     this.formMode = 'edit';

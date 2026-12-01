@@ -16,12 +16,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * TCP checks: can we open a connection to the port?
  *
  * HTTP checks: GET http://host:port/healthPath.
- *   - 2xx/3xx within the slow threshold  -> RUNNING
+ *   - 2xx/3xx (or one of the app's healthyStatusCodes) within the slow threshold -> RUNNING
  *   - any other status, slow, or no reply -> DEGRADED (something is listening but unhealthy)
  *   - connection refused / connect timeout -> STOPPED
  */
@@ -52,7 +54,8 @@ public class DefaultHealthProbe implements HealthProbe {
     @Override
     public ProbeResult probe(String host, ApplicationEntity application) {
         return application.effectiveCheckType() == CheckType.HTTP
-                ? probeHttp(host, application.getPort(), application.getHealthPath())
+                ? probeHttp(host, application.getPort(), application.getHealthPath(),
+                        parseCodes(application.getHealthyStatusCodes()))
                 : probeTcp(host, application.getPort());
     }
 
@@ -67,7 +70,23 @@ public class DefaultHealthProbe implements HealthProbe {
         }
     }
 
-    private ProbeResult probeHttp(String host, int port, String healthPath) {
+    /** "401,403" -> {401, 403}; null/blank -> empty, meaning "any 2xx/3xx". */
+    static Set<Integer> parseCodes(String codes) {
+        if (codes == null || codes.isBlank()) {
+            return Set.of();
+        }
+        Set<Integer> parsed = new HashSet<>();
+        for (String code : codes.split(",")) {
+            try {
+                parsed.add(Integer.parseInt(code.trim()));
+            } catch (NumberFormatException ignored) {
+                // Validated on the way in; skip anything odd in older rows.
+            }
+        }
+        return parsed;
+    }
+
+    private ProbeResult probeHttp(String host, int port, String healthPath, Set<Integer> healthyCodes) {
 
         String path = healthPath == null || healthPath.isBlank() ? "/" : healthPath;
         HttpRequest request;
@@ -89,7 +108,8 @@ public class DefaultHealthProbe implements HealthProbe {
             int code = response.statusCode();
             String detail = "HTTP " + code + " in " + elapsed + "ms";
 
-            if (code >= 400) {
+            boolean healthy = healthyCodes.isEmpty() ? code < 400 : healthyCodes.contains(code);
+            if (!healthy) {
                 return new ProbeResult(Status.DEGRADED, elapsed, detail);
             }
             if (elapsed > slowThresholdMs) {

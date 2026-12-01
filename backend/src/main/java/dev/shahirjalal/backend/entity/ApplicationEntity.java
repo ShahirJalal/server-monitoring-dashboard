@@ -44,6 +44,14 @@ public class ApplicationEntity {
     /** Path requested by HTTP checks, e.g. "/" or "/api/health". Ignored for TCP. */
     private String healthPath;
 
+    /**
+     * HTTP status codes that count as healthy, comma-separated (e.g. "401,403").
+     * Null means any 2xx/3xx. Lets a check hit a backend route that answers
+     * "unauthorized" to anonymous requests: a 401 proves the backend is alive,
+     * while a 502 from the frontend's proxy means it's down.
+     */
+    private String healthyStatusCodes;
+
     /** How long the most recent check took, or null if it got no response at all. */
     private Integer lastResponseMs;
 

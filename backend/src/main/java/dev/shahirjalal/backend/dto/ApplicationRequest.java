@@ -38,6 +38,12 @@ public class ApplicationRequest {
     @Pattern(regexp = "^$|^/\\S*$", message = "Health path must start with / and contain no spaces")
     private String healthPath;
 
+    /** HTTP only. Comma-separated status codes that count as healthy; blank = any 2xx/3xx. */
+    @Size(max = 100, message = "Healthy status codes must be at most 100 characters")
+    @Pattern(regexp = "^\\s*$|^\\s*[1-5]\\d{2}(\\s*,\\s*[1-5]\\d{2})*\\s*$",
+            message = "Healthy status codes must be 3-digit codes separated by commas, e.g. 401,403")
+    private String healthyStatusCodes;
+
     /**
      * Optional on create — new applications start as UNKNOWN until the next health
      * check runs. If provided, it's treated as a manual override until the next check.

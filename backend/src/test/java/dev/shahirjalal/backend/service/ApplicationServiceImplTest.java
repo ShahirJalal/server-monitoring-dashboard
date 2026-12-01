@@ -110,6 +110,25 @@ class ApplicationServiceImplTest {
     }
 
     @Test
+    void update_changingHealthyCodes_normalizesAndResetsStatus() {
+
+        ApplicationEntity existing = ApplicationEntity.builder()
+                .id(1L).name("api").port(1).status(Status.RUNNING).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApplicationRequest request = new ApplicationRequest();
+        request.setName("api");
+        request.setPort(1);
+        request.setHealthyStatusCodes(" 401, 403 ");
+
+        ApplicationEntity result = service.update(1L, request);
+
+        assertThat(result.getHealthyStatusCodes()).isEqualTo("401,403");
+        assertThat(result.getStatus()).isEqualTo(Status.UNKNOWN);
+    }
+
+    @Test
     void update_withSameTarget_keepsStatus() {
 
         ApplicationEntity existing = ApplicationEntity.builder()

@@ -42,6 +42,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .port(request.getPort())
                 .checkType(request.getCheckType() != null ? request.getCheckType() : CheckType.TCP)
                 .healthPath(normalizePath(request.getHealthPath()))
+                .healthyStatusCodes(normalizeCodes(request.getHealthyStatusCodes()))
                 .status(request.getStatus() != null ? request.getStatus() : Status.UNKNOWN)
                 .build();
 
@@ -55,15 +56,18 @@ public class ApplicationServiceImpl implements ApplicationService {
 
         CheckType checkType = request.getCheckType() != null ? request.getCheckType() : existing.effectiveCheckType();
         String healthPath = normalizePath(request.getHealthPath());
+        String healthyStatusCodes = normalizeCodes(request.getHealthyStatusCodes());
         boolean targetChanged = !Objects.equals(existing.getPort(), request.getPort())
                 || existing.effectiveCheckType() != checkType
-                || !Objects.equals(existing.getHealthPath(), healthPath);
+                || !Objects.equals(existing.getHealthPath(), healthPath)
+                || !Objects.equals(existing.getHealthyStatusCodes(), healthyStatusCodes);
 
         existing.setName(request.getName());
         existing.setDescription(request.getDescription());
         existing.setPort(request.getPort());
         existing.setCheckType(checkType);
         existing.setHealthPath(healthPath);
+        existing.setHealthyStatusCodes(healthyStatusCodes);
 
         if (targetChanged) {
             // The old status described a different target. Start over as UNKNOWN so the
@@ -92,6 +96,11 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     public List<StatusEvent> getRecentEvents() {
         return statusEventRepository.findTop20ByOrderByOccurredAtDesc();
+    }
+
+    /** " 401, 403 " -> "401,403"; blank -> null. */
+    private static String normalizeCodes(String codes) {
+        return codes == null || codes.isBlank() ? null : codes.replaceAll("\\s+", "");
     }
 
     private static String normalizePath(String path) {
