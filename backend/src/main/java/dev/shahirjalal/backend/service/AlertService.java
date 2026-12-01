@@ -26,6 +26,10 @@ public class AlertService {
             .connectTimeout(java.time.Duration.ofSeconds(5))
             .build();
 
+    public boolean isEnabled() {
+        return ntfyTopic != null && !ntfyTopic.isBlank();
+    }
+
     public void send(String message) {
 
         if (ntfyTopic == null || ntfyTopic.isBlank()) {
