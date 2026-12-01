@@ -6,27 +6,34 @@ A full-stack CRUD dashboard for tracking the status of applications/services dep
 
 ## Features
 
-- List all tracked applications (public, no login required)
-- Add, edit, and delete an application (requires login)
+- Sidebar layout with Overview, Websites, Containers, Security checks, Events and
+  Notifications pages, light and dark themes, and a phone-sized layout
+- **Public / private apps**: visitors who aren't logged in only see apps marked
+  Public (and only their events, uptime and response times); logging in shows all
+- Add, edit, and delete an application (requires login), each with an optional
+  public URL shown in the list
 - Automated health checks every 30s, per app either a **TCP** port check or an
   **HTTP** check (`GET :port/healthPath`). HTTP checks can tell a broken app apart
   from a stopped one: an error response or a reply slower than 2s is `DEGRADED`
 - "Check now" button to re-run an app's check immediately
-- Status summary: live counts, a proportion bar, and average 7-day uptime
+- Overview: an incident banner, stat cards with 24h trend lines (sites up, 7-day
+  uptime, average response, incidents), and a p50/p95 response-time chart over
+  1h / 24h / 7d (one sample per app per minute, kept for 7 days)
+- "Check all now" button
 - Per-app 24h status strip (48 half-hour blocks), 7-day uptime %, and last response time
 - Status history per application and a "Recent events" feed across all apps, each
   event recording what the check saw (e.g. `HTTP 503 in 2410ms`)
 - Push notifications (via ntfy.sh) when a tracked app's status changes
 - Host metrics: CPU / memory / disk / uptime for the server this is deployed on,
   with a warning banner when disk usage gets high
-- A live list of Docker containers, filtered to ones with a published port that
-  isn't tracked yet, with a **Track** button that pre-fills the Add form
+- Docker containers grouped by Compose project, filterable to untracked or
+  missing-healthcheck projects, with a **Track** button that pre-fills the Add form
 - Server health checks: database ports exposed on all interfaces, containers
   without (or failing) healthchecks, pending Ubuntu updates, reclaimable Docker
   build cache, disk usage
 - Notification status: a banner when ntfy alerts are off, and a test-alert button
   when they're on
-- Search and sort the application list
+- Search (press `/`) and filter the website list by status and domain
 - Session-based login for a single admin account, backing all writes
 - REST API with full CRUD, validated request bodies, and JSON error responses
 - Status badges (`RUNNING` / `DEGRADED` / `STOPPED` / `UNKNOWN`)
@@ -42,7 +49,7 @@ A full-stack CRUD dashboard for tracking the status of applications/services dep
 
 ### Frontend
 - Angular 18 (standalone components)
-- Bootstrap 5 / PrimeNG / PrimeFlex
+- Hand-written CSS design system (`src/styles.css`), no UI framework
 - TypeScript
 
 ### Backend
@@ -102,8 +109,9 @@ server-monitoring-dashboard
 
 ## API Reference
 
-Base path: `/api/applications`. `GET` is public; `POST`/`PUT`/`DELETE` require login
-(see [Authentication](#authentication)).
+Base path: `/api/applications`. `GET` is public but only returns apps marked
+`publicVisible` to visitors (a private app answers `404`); `POST`/`PUT`/`DELETE`
+require login (see [Authentication](#authentication)).
 
 | Method | Path                    | Description                              |
 |--------|--------------------------|-------------------------------------------|
@@ -119,7 +127,12 @@ Application payload:
 {
   "name": "string (required)",
   "description": "string",
+  "url": "string (optional, http:// or https://)",
+  "publicVisible": "boolean (optional, default false)",
   "port": "number (required, 1-65535)",
+  "checkType": "TCP | HTTP (optional, default TCP)",
+  "healthPath": "string (HTTP only, e.g. /api/health)",
+  "healthyStatusCodes": "string (HTTP only, e.g. 401,403; blank = any 2xx/3xx)",
   "status": "RUNNING | STOPPED | UNKNOWN (optional -- the health check owns this after creation)"
 }
 ```
@@ -142,6 +155,11 @@ same public-read rule as the rest of `/api/applications`):
 | Method | Path                              | Description                          |
 |--------|------------------------------------|---------------------------------------|
 | GET    | `/api/applications/{id}/history`   | Last 20 status changes for an app     |
+| GET    | `/api/applications/uptime`         | 7-day uptime + 24h strip per app      |
+| GET    | `/api/applications/events?hours=&limit=` | Status changes, newest first (max 168h / 500) |
+| GET    | `/api/applications/response-times?range=1h\|24h\|7d` | p50/p95 buckets + slowest apps |
+| POST   | `/api/applications/check-all`      | Run every check now (login)           |
+| POST   | `/api/applications/{id}/check`     | Run one app's check now (login)       |
 | GET    | `/api/system/metrics`              | Host CPU / memory / disk / uptime     |
 | GET    | `/api/system/containers`           | Every Docker container on the host    |
 
