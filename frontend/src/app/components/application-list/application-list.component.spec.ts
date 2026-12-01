@@ -29,6 +29,11 @@ describe('ApplicationListComponent', () => {
 
     httpMock = TestBed.inject(HttpTestingController);
     httpMock.expectOne('/api/applications').flush(apps);
+    httpMock.expectOne('/api/applications/uptime').flush([
+      { applicationId: 1, uptimePercent7d: 99.5, last24h: [] },
+      { applicationId: 2, uptimePercent7d: 80, last24h: [] }
+    ]);
+    httpMock.expectOne('/api/applications/events').flush([]);
   });
 
   afterEach(() => {
@@ -47,6 +52,26 @@ describe('ApplicationListComponent', () => {
     component.sortBy('name');
     expect(component.sortDirection).toBe('desc');
     expect(component.visibleApplications.map(a => a.name)).toEqual(['zeta', 'alpha']);
+  });
+
+  it('sorts by status worst-first', () => {
+    component.sortBy('status');
+    expect(component.visibleApplications.map(a => a.status)).toEqual(['STOPPED', 'RUNNING']);
+  });
+
+  it('sorts by 7-day uptime', () => {
+    component.sortBy('uptime');
+    expect(component.visibleApplications.map(a => a.name)).toEqual(['alpha', 'zeta']);
+  });
+
+  it('does not ask for alert status while signed out', () => {
+    httpMock.expectNone('/api/system/alerts');
+    expect(component.alertsEnabled).toBeNull();
+  });
+
+  it('labels checks by type', () => {
+    expect(component.checkLabel({ ...apps[0], checkType: 'HTTP', healthPath: '/api/health' })).toBe('HTTP /api/health');
+    expect(component.checkLabel({ ...apps[0], checkType: null })).toBe('TCP');
   });
 
   it('filters by search term across name and description', () => {

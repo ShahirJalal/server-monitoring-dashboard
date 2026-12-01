@@ -1,0 +1,16 @@
+.search {
+  max-width: 220px;
+}
+
+.app-row {
+  cursor: pointer;
+}
+
+.detail-row > td {
+  background: #fafbfc;
+}
+
+.slow {
+  color: #997404;
+  font-weight: 600;
+}

@@ -1,48 +1,66 @@
 <div class="card p-3 mb-4">
 
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <h5 class="mb-0">Docker Containers</h5>
-        <button class="btn btn-outline-secondary btn-sm" (click)="load()" [disabled]="loading">
-            {{ loading ? 'Refreshing...' : 'Refresh' }}
-        </button>
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+        <h5 class="mb-0">
+            Docker Containers
+            <span class="text-muted small fw-normal" *ngIf="!loading">{{ runningCount }} running</span>
+        </h5>
+        <div class="d-flex gap-2">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Container filter">
+                <button class="btn btn-outline-secondary" [class.active]="!showAll" (click)="showAll = false">
+                    Untracked ({{ untracked.length }})
+                </button>
+                <button class="btn btn-outline-secondary" [class.active]="showAll" (click)="showAll = true">
+                    All ({{ containers.length }})
+                </button>
+            </div>
+            <button class="btn btn-outline-secondary btn-sm" (click)="load()" [disabled]="loading">
+                {{ loading ? 'Refreshing...' : 'Refresh' }}
+            </button>
+        </div>
     </div>
 
     <div class="alert alert-danger py-2" *ngIf="errorMessage">{{ errorMessage }}</div>
 
     <div class="text-muted small" *ngIf="!loading && !errorMessage && containers.length === 0">
-        No containers found -- either nothing is running, or the Docker socket isn't mounted into this container.
+        No containers found. Either nothing is running, or the Docker socket isn't mounted into this container.
     </div>
 
-    <div class="table-responsive" *ngIf="containers.length > 0">
+    <div class="text-muted small" *ngIf="!loading && containers.length > 0 && visible.length === 0">
+        Every container with a published port is already tracked.
+    </div>
 
-        <table class="table table-sm table-striped align-middle mb-0">
-
-            <thead class="table-dark">
+    <div class="table-responsive" *ngIf="visible.length > 0">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
                 <tr>
-                    <th>Name</th>
-                    <th>Image</th>
-                    <th>State</th>
+                    <th>Container</th>
+                    <th>Published port</th>
                     <th>Status</th>
+                    <th></th>
                 </tr>
             </thead>
-
             <tbody>
-                <tr *ngFor="let container of containers">
-                    <td>{{ container.name }}</td>
-                    <td class="text-muted small">{{ container.image }}</td>
+                <tr *ngFor="let container of visible">
                     <td>
-                        <span class="badge" [class.bg-success]="container.state === 'running'"
-                              [class.bg-danger]="container.state === 'exited'"
-                              [class.bg-secondary]="container.state !== 'running' && container.state !== 'exited'">
-                            {{ container.state }}
-                        </span>
+                        <div>{{ container.name }}</div>
+                        <div class="text-muted small">{{ container.image }}</div>
                     </td>
-                    <td class="text-muted small">{{ container.status }}</td>
+                    <td class="num">{{ publicPorts(container).join(', ') || '–' }}</td>
+                    <td class="small">
+                        <span class="dot" [class.dot-RUNNING]="container.state === 'running'"
+                              [class.dot-STOPPED]="container.state === 'exited'"></span>
+                        <span class="text-muted">{{ container.status }}</span>
+                    </td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-outline-primary" *ngIf="trackablePort(container) !== null"
+                                (click)="onTrack(container)">
+                            Track
+                        </button>
+                    </td>
                 </tr>
             </tbody>
-
         </table>
-
     </div>
 
 </div>
