@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Application, ApplicationRequest, UptimeSummary } from '../models/application';
+import { Application, ApplicationRequest, ResponseRange, ResponseTimes, UptimeSummary } from '../models/application';
 import { StatusEvent } from '../models/status-event';
 import { environment } from '../../environments/environment';
 
@@ -38,8 +38,17 @@ export class ApplicationService {
     return this.http.get<UptimeSummary[]>(`${this.apiUrl}/uptime`);
   }
 
-  getRecentEvents(): Observable<StatusEvent[]> {
-    return this.http.get<StatusEvent[]>(`${this.apiUrl}/events`);
+  /** Status changes in the last {@code hours} hours (max 168), newest first. */
+  getRecentEvents(hours = 24, limit = 50): Observable<StatusEvent[]> {
+    return this.http.get<StatusEvent[]>(`${this.apiUrl}/events`, { params: { hours, limit } });
+  }
+
+  getResponseTimes(range: ResponseRange): Observable<ResponseTimes> {
+    return this.http.get<ResponseTimes>(`${this.apiUrl}/response-times`, { params: { range } });
+  }
+
+  checkAll(): Observable<Application[]> {
+    return this.http.post<Application[]>(`${this.apiUrl}/check-all`, {});
   }
 
   checkNow(id: number): Observable<Application> {

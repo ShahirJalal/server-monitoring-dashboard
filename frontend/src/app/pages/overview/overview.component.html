@@ -1,0 +1,200 @@
+<div class="page-head">
+    <div>
+        <h1>Overview</h1>
+        <p>Status of every website on this server. Last checked {{ lastChecked }}.</p>
+    </div>
+    @if (authService.isLoggedIn) {
+        <div class="page-actions">
+            <button class="btn" (click)="checkAll()" [disabled]="checking">
+                <app-icon name="refresh" [size]="14"></app-icon>{{ checking ? 'Checking…' : 'Check all now' }}
+            </button>
+            <button class="btn primary" (click)="addWebsite()">
+                <app-icon name="plus" [size]="14" [weight]="2.4"></app-icon>Add website
+            </button>
+        </div>
+    }
+</div>
+
+@if (data && !data.ok) {
+    <div class="banner bad" role="alert">
+        <app-icon name="alert" [size]="18"></app-icon>
+        <div><b>Can't reach the monitoring backend.</b> Showing nothing until it answers again.</div>
+    </div>
+}
+
+@if (problems.length) {
+    <div class="banner" [class.bad]="problems[0].status === 'STOPPED'" role="status">
+        <app-icon name="alert" [size]="18"></app-icon>
+        <div>
+            <b>{{ problems[0].name }} is {{ label[problems[0].status].toLowerCase() }}.</b>
+            @if (latestDetail.get(problems[0].id!); as detail) { {{ detail }}. }
+            @if (problems[0].lastStatusChangeAt) { Started {{ relative(problems[0].lastStatusChangeAt) }}. }
+            @if (problems.length > 1) { <span>&nbsp;{{ problems.length - 1 }} more {{ problems.length === 2 ? 'website needs' : 'websites need' }} attention.</span> }
+        </div>
+        <a class="act" routerLink="/websites" [queryParams]="{ status: 'problems' }">View details →</a>
+    </div>
+}
+
+@if (stats) {
+    <div class="grid stats">
+        <div class="card stat">
+            <div class="label">Websites up</div>
+            <div class="value">{{ stats.up }}<small> / {{ stats.total }}</small></div>
+            @if (stats.degraded || stats.down) {
+                <div class="delta bad">
+                    @if (stats.degraded) { {{ stats.degraded }} degraded }
+                    @if (stats.degraded && stats.down) { · }
+                    @if (stats.down) { {{ stats.down }} down }
+                </div>
+            } @else {
+                <div class="delta good">All operational</div>
+            }
+            <app-sparkline [values]="stats.upSeries" color="var(--bar-ok)" [min]="0"></app-sparkline>
+        </div>
+
+        <div class="card stat">
+            <div class="label">Uptime · 7 days</div>
+            <div class="value">{{ stats.avgUptime !== null ? (stats.avgUptime | number: '1.2-2') : '—' }}<small>%</small></div>
+            <div class="delta">Average across {{ stats.total }} {{ stats.total === 1 ? 'website' : 'websites' }}</div>
+            <app-sparkline [values]="stats.uptimeSeries"></app-sparkline>
+        </div>
+
+        <div class="card stat">
+            <div class="label">Avg response · 24h</div>
+            <div class="value">{{ avgResponse ?? '—' }}<small> ms</small></div>
+            <div class="delta">{{ p95Overall !== null ? 'Worst p95 ' + p95Overall + ' ms' : 'Builds up as checks run' }}</div>
+            <app-sparkline [values]="responseSeries"></app-sparkline>
+        </div>
+
+        <div class="card stat">
+            <div class="label">Incidents · 24h</div>
+            <div class="value">{{ stats.incidents }}</div>
+            <div class="delta" [class.bad]="stats.ongoing">
+                @if (stats.incidents === 0) {
+                    {{ stats.ongoing ? stats.ongoing + ' need attention' : 'No problems today' }}
+                } @else {
+                    {{ ongoingIncidents }} ongoing · {{ stats.incidents - ongoingIncidents }} resolved
+                }
+            </div>
+            <app-sparkline [values]="stats.incidentSeries" color="var(--bar-warn)" [min]="0"></app-sparkline>
+        </div>
+    </div>
+}
+
+<div class="grid two-col">
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h2>Response time</h2>
+                <div class="sub">Median (p50) and slow (p95) across all websites</div>
+            </div>
+            <div style="display:flex; gap:14px; align-items:center">
+                <div class="legend hide-sm">
+                    <span><span class="swatch" style="background: var(--series-1)"></span>p50</span>
+                    <span><span class="swatch" style="background: var(--series-2)"></span>p95</span>
+                </div>
+                <div class="seg" role="group" aria-label="Time range">
+                    @for (r of ranges; track r) {
+                        <button [class.on]="(range$ | async) === r" [attr.aria-pressed]="(range$ | async) === r" (click)="setRange(r)">{{ r }}</button>
+                    }
+                </div>
+            </div>
+        </div>
+        <div style="padding: 8px 12px 4px">
+            <app-response-chart [buckets]="chart?.buckets ?? []" [range]="(range$ | async) ?? '24h'"></app-response-chart>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <h2>Recent events</h2>
+            @if (authService.isLoggedIn) { <a routerLink="/events" class="sub">View all</a> }
+        </div>
+        <ul class="list">
+            @for (event of (data?.events ?? []).slice(0, 6); track event.id) {
+                <li>
+                    <span class="dot" [class]="'dot ' + event.newStatus"></span>
+                    <div class="grow">
+                        <div><b>{{ event.applicationName }}</b> is now <span class="pill" [class]="'pill ' + event.newStatus">{{ label[event.newStatus] }}</span></div>
+                        @if (event.detail) { <div class="detail">{{ event.detail }}</div> }
+                    </div>
+                    <span class="time">{{ relative(event.occurredAt) }}</span>
+                </li>
+            } @empty {
+                <li class="muted">No status changes in the last 24 hours.</li>
+            }
+        </ul>
+    </div>
+</div>
+
+@if (authService.isLoggedIn) {
+    <div class="grid three-col">
+        <div class="card">
+            <div class="card-head">
+                <h2>Server resources</h2>
+                <span class="sub">{{ metrics?.uptimeSeconds != null ? 'Up ' + duration(metrics?.uptimeSeconds) : 'live' }}</span>
+            </div>
+            <div class="card-body">
+                @if (metrics) {
+                    <div class="meter">
+                        <div class="top"><span>CPU</span><span>{{ metrics.cpuUsagePercent != null ? (metrics.cpuUsagePercent | number: '1.0-0') + '%' : 'unavailable' }}</span></div>
+                        <div class="track"><div class="fill" [class.warn]="(metrics.cpuUsagePercent ?? 0) > 80" [style.width.%]="metrics.cpuUsagePercent ?? 0"></div></div>
+                    </div>
+                    <div class="meter">
+                        <div class="top"><span>Memory</span><span>{{ bytes(metrics.memoryUsedBytes) }} / {{ bytes(metrics.memoryTotalBytes) }}</span></div>
+                        <div class="track"><div class="fill" [class.warn]="percent(metrics.memoryUsedBytes, metrics.memoryTotalBytes) > 85" [style.width.%]="percent(metrics.memoryUsedBytes, metrics.memoryTotalBytes)"></div></div>
+                    </div>
+                    <div class="meter">
+                        <div class="top"><span>Disk</span><span>{{ bytes(metrics.diskUsedBytes) }} / {{ bytes(metrics.diskTotalBytes) }}</span></div>
+                        <div class="track"><div class="fill" [class.warn]="percent(metrics.diskUsedBytes, metrics.diskTotalBytes) > 80" [style.width.%]="percent(metrics.diskUsedBytes, metrics.diskTotalBytes)"></div></div>
+                    </div>
+                    @if (usage?.buildCacheBytes != null) {
+                        <div class="meter">
+                            <div class="top"><span>Docker build cache</span><span>{{ bytes(usage?.buildCacheBytes) }}</span></div>
+                            <div class="track"><div class="fill" [class.warn]="cacheWarn" [style.width.%]="cachePercent"></div></div>
+                        </div>
+                    }
+                } @else {
+                    <div class="muted">Loading…</div>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <h2>Security checks</h2>
+                <a routerLink="/security" class="sub">{{ checksToFix.length ? checksToFix.length + ' to fix' : 'View all' }}</a>
+            </div>
+            <ul class="list">
+                @for (check of topChecks; track check.key) {
+                    <li>
+                        <span class="sev" [class]="'sev ' + check.severity" aria-hidden="true">{{ check.severity === 'OK' ? '✓' : '!' }}</span>
+                        <div class="grow">
+                            <div class="title">{{ check.title }}</div>
+                            <div class="detail">{{ check.detail }}</div>
+                        </div>
+                    </li>
+                } @empty {
+                    <li class="muted">{{ checks === null ? 'Loading…' : 'Nothing to report.' }}</li>
+                }
+            </ul>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2>Slowest websites</h2><span class="sub">p95, last 24h</span></div>
+            <ul class="list">
+                @for (row of slowest; track row.app.id) {
+                    <li style="align-items:center">
+                        <app-avatar [name]="row.app.name" [small]="true"></app-avatar>
+                        <div class="grow">{{ row.app.name }}</div>
+                        <span class="mono">{{ row.p95 }} ms</span>
+                    </li>
+                } @empty {
+                    <li class="muted">No response times yet.</li>
+                }
+            </ul>
+        </div>
+    </div>
+} @else {
+    <p class="muted small">This is the public status page. <a routerLink="/login">Log in</a> to see server details.</p>
+}

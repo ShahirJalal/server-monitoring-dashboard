@@ -1,0 +1,151 @@
+<div class="page-head">
+    <div>
+        <h1>Websites</h1>
+        @if (authService.isLoggedIn) {
+            <p>Everything this server monitors. Mark a website <b>Public</b> to show it to visitors.</p>
+        } @else {
+            <p>Live status of public projects.</p>
+        }
+    </div>
+    @if (authService.isLoggedIn) {
+        <button class="btn primary" (click)="openAdd()">
+            <app-icon name="plus" [size]="14" [weight]="2.4"></app-icon>Add website
+        </button>
+    }
+</div>
+
+<div class="card">
+    <div class="toolbar">
+        <div style="display:flex; gap:6px; flex-wrap:wrap" role="group" aria-label="Filter by status">
+            @for (chip of chips; track chip.key) {
+                <button class="chip" [class.on]="statusFilter === chip.key" [attr.aria-pressed]="statusFilter === chip.key"
+                        (click)="statusFilter = chip.key">{{ chip.label }}<span class="n">{{ chip.count }}</span></button>
+            }
+        </div>
+        <div class="end">
+            @if (query) {
+                <button class="chip on" (click)="clearSearch()" aria-label="Clear search">“{{ query }}” ✕</button>
+            }
+            @if (domains.length > 1) {
+                <label class="muted small" for="domain-filter">Domain</label>
+                <select id="domain-filter" class="select" [(ngModel)]="domainFilter">
+                    <option value="ALL">All domains</option>
+                    @for (d of domains; track d) { <option [value]="d">{{ d }}</option> }
+                </select>
+            }
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Website</th>
+                    <th>Status</th>
+                    <th class="hide-sm">Last 24 hours</th>
+                    <th class="num">Uptime 7d</th>
+                    <th class="num hide-sm">Response</th>
+                    @if (authService.isLoggedIn) { <th class="hide-sm">Visibility</th> }
+                </tr>
+            </thead>
+            <tbody>
+                @for (app of visible; track app.id) {
+                    <tr class="row" [class.open]="expandedId === app.id" (click)="toggle(app)"
+                        tabindex="0" (keydown.enter)="toggle(app)" [attr.aria-expanded]="expandedId === app.id">
+                        <td>
+                            <div class="app-cell">
+                                <app-avatar [name]="app.name"></app-avatar>
+                                <div>
+                                    <div class="app-name">{{ app.name }}</div>
+                                    <div class="app-host">
+                                        @if (hostOf(app.url); as host) {
+                                            <a [href]="app.url" target="_blank" rel="noopener" (click)="$event.stopPropagation()">{{ host }}</a>
+                                        } @else if (authService.isLoggedIn) {
+                                            Port {{ app.port }} · no public URL
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span [class]="'pill ' + app.status">{{ label[app.status] }}</span></td>
+                        <td class="hide-sm" style="min-width:220px"><app-uptime-strip [buckets]="stripFor(app)"></app-uptime-strip></td>
+                        <td class="num">{{ uptimeOf(app) !== null ? (uptimeOf(app) | number: '1.1-2') + '%' : '—' }}</td>
+                        <td class="num hide-sm">{{ app.lastResponseMs != null ? app.lastResponseMs + ' ms' : '—' }}</td>
+                        @if (authService.isLoggedIn) {
+                            <td class="hide-sm">
+                                @if (app.publicVisible) { <span class="tag">Public</span> } @else { <span class="tag private">Private</span> }
+                            </td>
+                        }
+                    </tr>
+                    @if (expandedId === app.id) {
+                        <tr class="detail">
+                            <td [attr.colspan]="authService.isLoggedIn ? 6 : 5">
+                                <div class="detail-inner">
+                                    @if (app.description) { <p style="margin:0 0 14px">{{ app.description }}</p> }
+                                    <div class="kv-grid">
+                                        @if (authService.isLoggedIn) {
+                                            <div class="kv"><div class="k">Check</div><div class="v mono">{{ checkLabel(app) }}</div></div>
+                                            <div class="kv"><div class="k">Target</div><div class="v mono">host:{{ app.port }}</div></div>
+                                        }
+                                        <div class="kv"><div class="k">Response</div><div class="v">{{ app.lastResponseMs != null ? app.lastResponseMs + ' ms' : 'No response' }}</div></div>
+                                        <div class="kv"><div class="k">Last checked</div><div class="v">{{ relative(app.lastCheckedAt) }}</div></div>
+                                        <div class="kv"><div class="k">Status since</div><div class="v">{{ app.lastStatusChangeAt ? relative(app.lastStatusChangeAt) : '—' }}</div></div>
+                                    </div>
+                                    <div class="detail-foot">
+                                        <div>
+                                            <div class="kv"><div class="k">Recent changes</div></div>
+                                            <ul class="history">
+                                                @for (event of history; track event.id) {
+                                                    <li>
+                                                        <span [class]="'dot ' + event.newStatus"></span>
+                                                        <span class="muted">{{ eventTime(event.occurredAt) }}</span>
+                                                        {{ label[event.newStatus] }}
+                                                        @if (event.detail) { <span class="muted">· {{ event.detail }}</span> }
+                                                    </li>
+                                                } @empty {
+                                                    <li class="muted">{{ historyLoading ? 'Loading…' : 'No changes recorded.' }}</li>
+                                                }
+                                            </ul>
+                                        </div>
+                                        @if (authService.isLoggedIn) {
+                                            <div class="actions">
+                                                <label class="switch" style="margin-right:6px">
+                                                    <input type="checkbox" [checked]="app.publicVisible" [disabled]="busyId === app.id"
+                                                           (change)="setPublic(app, $any($event.target).checked)">
+                                                    <span class="track"></span>Public
+                                                </label>
+                                                <button class="btn sm" (click)="checkNow(app)" [disabled]="busyId === app.id">
+                                                    {{ busyId === app.id ? 'Checking…' : 'Check now' }}
+                                                </button>
+                                                <button class="btn sm" (click)="openEdit(app)">Edit</button>
+                                                <button class="btn sm danger" (click)="remove(app)">Delete</button>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                } @empty {
+                    <tr><td [attr.colspan]="authService.isLoggedIn ? 6 : 5" class="empty">
+                        @if (!loaded) { Loading… }
+                        @else if (!ok) { Can't reach the monitoring backend. }
+                        @else if (applications.length === 0) { No websites yet. }
+                        @else { No websites match. }
+                    </td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (formMode) {
+    <app-application-form
+        [title]="formMode === 'edit' ? 'Edit website' : 'Add website'"
+        [submitLabel]="formMode === 'edit' ? 'Save changes' : 'Add website'"
+        [value]="formValue"
+        [saving]="saving"
+        (save)="saveForm($event)"
+        (cancel)="closeForm()">
+    </app-application-form>
+}

@@ -6,8 +6,7 @@ import { ToastService } from '../../services/toast.service';
   selector: 'app-toast-container',
   standalone: true,
   imports: [CommonModule],
-  templateUrl: './toast-container.component.html',
-  styleUrl: './toast-container.component.css'
+  templateUrl: './toast-container.component.html'
 })
 export class ToastContainerComponent {
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, of, tap } from 'rxjs';
+import { BehaviorSubject, Observable, ReplaySubject, catchError, finalize, of, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export interface AuthUser {
@@ -19,6 +19,10 @@ export class AuthService {
   /** Emits the logged-in user, or null when signed out. */
   currentUser$ = this.currentUserSubject.asObservable();
 
+  /** Emits once the startup session check has finished, then completes. */
+  private sessionCheckedSubject = new ReplaySubject<void>(1);
+  sessionChecked$ = this.sessionCheckedSubject.asObservable();
+
   constructor(private http: HttpClient) { }
 
   get currentUser(): AuthUser | null {
@@ -36,6 +40,10 @@ export class AuthService {
       catchError(() => {
         this.currentUserSubject.next(null);
         return of(null);
+      }),
+      finalize(() => {
+        this.sessionCheckedSubject.next();
+        this.sessionCheckedSubject.complete();
       })
     );
   }

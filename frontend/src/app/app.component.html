@@ -1,29 +1,95 @@
-<nav class="navbar navbar-dark bg-dark">
+<div class="app">
 
-    <div class="container-fluid">
-
-        <span class="navbar-brand mb-0 h1">Server Monitoring Dashboard</span>
-
-        <div class="d-flex align-items-center gap-3">
-
-            <span class="text-light small" *ngIf="authService.currentUser as user">
-                Signed in as {{ user.username }}
+    <aside class="sidebar" [class.open]="sidebarOpen" aria-label="Main navigation">
+        <a class="brand" routerLink="/">
+            <span class="brand-mark"><app-icon name="pulse" [weight]="2.4"></app-icon></span>
+            <span>
+                <span class="brand-name">Server Monitor</span>
+                <span class="brand-sub" style="display:block">{{ siteName }}</span>
             </span>
+        </a>
 
-            <button *ngIf="authService.isLoggedIn" class="btn btn-outline-light btn-sm" (click)="logout()">
-                Log out
-            </button>
-
-            <a *ngIf="!authService.isLoggedIn" routerLink="/login" class="btn btn-outline-light btn-sm">
-                Log in
-            </a>
-
+        <div class="server-card">
+            <div>
+                <div class="host">{{ serverName }}</div>
+                <div class="meta">Checked every 30 seconds</div>
+            </div>
+            @switch (online$ | async) {
+                @case (true) { <span class="pill RUNNING">Online</span> }
+                @case (false) { <span class="pill STOPPED">No data</span> }
+            }
         </div>
 
+        <nav class="nav">
+            <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+                <app-icon name="overview"></app-icon> Overview
+            </a>
+            <a routerLink="/websites" routerLinkActive="active">
+                <app-icon name="globe"></app-icon> Websites
+                @if ((problemCount$ | async); as count) { <span class="count warn">{{ count }}</span> }
+            </a>
+            @if (authService.isLoggedIn) {
+                <div class="nav-label">Server</div>
+                <a routerLink="/containers" routerLinkActive="active">
+                    <app-icon name="box"></app-icon> Containers
+                </a>
+                <a routerLink="/security" routerLinkActive="active">
+                    <app-icon name="shield"></app-icon> Security checks
+                    @if ((checksToFix$ | async); as count) { <span class="count warn">{{ count }}</span> }
+                </a>
+                <div class="nav-label">Activity</div>
+                <a routerLink="/events" routerLinkActive="active">
+                    <app-icon name="list"></app-icon> Events
+                </a>
+                <a routerLink="/notifications" routerLinkActive="active">
+                    <app-icon name="bell"></app-icon> Notifications
+                </a>
+            }
+        </nav>
+
+        <div class="sidebar-foot">
+            @if (authService.currentUser; as user) {
+                Signed in as <b>{{ user.username }}</b>
+            } @else {
+                Public status page
+            }
+        </div>
+    </aside>
+
+    @if (sidebarOpen) { <div class="scrim" (click)="sidebarOpen = false"></div> }
+
+    <div class="main">
+        <header class="topbar">
+            <button class="icon-btn menu-btn" aria-label="Open menu" (click)="sidebarOpen = true">
+                <app-icon name="menu" [size]="18"></app-icon>
+            </button>
+            <div class="crumbs">{{ serverName }} / <b>{{ crumb }}</b></div>
+
+            <label class="search">
+                <app-icon name="search" [size]="14"></app-icon>
+                <span class="sr-only">Search websites</span>
+                <input id="global-search" type="search" placeholder="Search websites…" autocomplete="off"
+                       [value]="data.search$ | async" (input)="onSearch($any($event.target).value)">
+                <kbd>/</kbd>
+            </label>
+
+            <button class="icon-btn" [attr.aria-label]="themeService.current === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+                    (click)="themeService.toggle()">
+                <app-icon [name]="themeService.current === 'dark' ? 'sun' : 'moon'"></app-icon>
+            </button>
+
+            @if (authService.currentUser; as user) {
+                <span class="avatar" [title]="'Signed in as ' + user.username">{{ user.username.charAt(0).toUpperCase() }}</span>
+                <button class="btn sm" (click)="logout()"><app-icon name="logout" [size]="14"></app-icon><span class="hide-sm">Log out</span></button>
+            } @else {
+                <a class="btn sm" routerLink="/login">Log in</a>
+            }
+        </header>
+
+        <main class="content">
+            <router-outlet></router-outlet>
+        </main>
     </div>
-
-</nav>
-
-<router-outlet></router-outlet>
+</div>
 
 <app-toast-container></app-toast-container>

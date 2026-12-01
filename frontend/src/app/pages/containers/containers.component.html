@@ -1,0 +1,74 @@
+<div class="page-head">
+    <div>
+        <h1>Containers</h1>
+        <p>Docker containers on this server, grouped by project.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Filter containers">
+        <button [class.on]="filter === 'ALL'" (click)="filter = 'ALL'">All</button>
+        <button [class.on]="filter === 'UNTRACKED'" (click)="filter = 'UNTRACKED'">Untracked</button>
+        <button [class.on]="filter === 'NO_HEALTHCHECK'" (click)="filter = 'NO_HEALTHCHECK'">No healthcheck</button>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Project</th>
+                    <th>Containers</th>
+                    <th class="hide-sm">Healthcheck</th>
+                    <th class="hide-sm">Published ports</th>
+                    <th class="num">Uptime</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (group of groups; track group.name) {
+                    <tr class="row" [class.open]="expanded.has(group.name)" (click)="toggle(group.name)"
+                        tabindex="0" (keydown.enter)="toggle(group.name)" [attr.aria-expanded]="expanded.has(group.name)">
+                        <td><span class="mono">{{ group.name }}</span></td>
+                        <td>{{ group.running }}/{{ group.containers.length }} running</td>
+                        <td class="hide-sm">
+                            <span [class]="'pill ' + healthClass(group)">
+                                {{ group.withHealthcheck === 0 ? 'None' : group.healthy + '/' + group.containers.length + ' healthy' }}
+                            </span>
+                        </td>
+                        <td class="hide-sm mono">
+                            @for (p of group.ports; track p.port; let last = $last) {
+                                {{ p.port }}@if (p.exposed) { <span class="tag bad" title="Database reachable from your network">exposed</span> }@if (!last) {, }
+                            } @empty { <span class="muted">—</span> }
+                        </td>
+                        <td class="num">{{ group.uptime }}</td>
+                        <td class="num">
+                            @if (group.untrackedPort !== null) {
+                                <button class="btn sm" (click)="$event.stopPropagation(); track(group)">Track :{{ group.untrackedPort }}</button>
+                            }
+                        </td>
+                    </tr>
+                    @if (expanded.has(group.name)) {
+                        @for (c of group.containers; track c.id) {
+                            <tr class="detail">
+                                <td style="padding: 8px 16px 8px 32px"><span class="mono">{{ c.name }}</span></td>
+                                <td style="padding: 8px 16px" class="muted small">{{ c.image }}</td>
+                                <td style="padding: 8px 16px" class="hide-sm small">{{ c.health ?? 'no healthcheck' }}</td>
+                                <td style="padding: 8px 16px" class="hide-sm mono">
+                                    @for (p of c.ports ?? []; track p.publicPort + p.ip; let last = $last) { {{ p.ip || '*' }}:{{ p.publicPort }}@if (!last) {, } }
+                                </td>
+                                <td style="padding: 8px 16px" class="num small" colspan="2">{{ c.status }}</td>
+                            </tr>
+                        }
+                    }
+                } @empty {
+                    <tr><td colspan="6" class="empty">
+                        @if (loading) { Loading… }
+                        @else if (failed) { Could not reach Docker. Is the socket mounted? }
+                        @else if (filter === 'UNTRACKED') { Every published port is already tracked. }
+                        @else if (filter === 'NO_HEALTHCHECK') { Every container has a healthcheck. }
+                        @else { No containers. }
+                    </td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

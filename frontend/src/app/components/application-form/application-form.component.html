@@ -1,71 +1,88 @@
-<div class="modal-backdrop-lite"></div>
+<div class="modal-backdrop"></div>
 
-<div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" (keydown.escape)="cancel.emit()"
+<div class="modal" role="dialog" aria-modal="true" [attr.aria-label]="title" (keydown.escape)="cancel.emit()"
      (click)="$event.target === $event.currentTarget && cancel.emit()">
-    <div class="modal-dialog">
-        <form class="modal-content" (ngSubmit)="submit()">
+    <form class="modal-card" (ngSubmit)="submit()">
 
-            <div class="modal-header">
-                <h5 class="modal-title">{{ title }}</h5>
-                <button type="button" class="btn-close" aria-label="Close" (click)="cancel.emit()"></button>
+        <div class="card-head">
+            <h2>{{ title }}</h2>
+            <button type="button" class="btn ghost sm" aria-label="Close" (click)="cancel.emit()">✕</button>
+        </div>
+
+        <div class="card-body">
+
+            <div class="field">
+                <label for="app-name">Name</label>
+                <input id="app-name" class="input" name="name" [(ngModel)]="form.name" required autofocus>
             </div>
 
-            <div class="modal-body">
-
-                <label class="form-label" for="app-name">Name</label>
-                <input id="app-name" class="form-control mb-3" name="name" [(ngModel)]="form.name" required autofocus>
-
-                <label class="form-label" for="app-desc">Description</label>
-                <input id="app-desc" class="form-control mb-3" name="description" [(ngModel)]="form.description">
-
-                <span class="form-label d-block">Check type</span>
-                <div class="btn-group w-100 mb-3" role="group">
-                    <input type="radio" class="btn-check" name="checkType" id="ct-tcp" value="TCP" [(ngModel)]="form.checkType">
-                    <label class="btn btn-outline-secondary" for="ct-tcp">TCP port</label>
-                    <input type="radio" class="btn-check" name="checkType" id="ct-http" value="HTTP" [(ngModel)]="form.checkType">
-                    <label class="btn btn-outline-secondary" for="ct-http">HTTP URL</label>
-                </div>
-
-                <div class="row g-2">
-                    <div [class.col-4]="form.checkType === 'HTTP'" [class.col-12]="form.checkType !== 'HTTP'">
-                        <label class="form-label" for="app-port">Port</label>
-                        <input id="app-port" type="number" min="1" max="65535" class="form-control" name="port" [(ngModel)]="form.port" required>
-                    </div>
-                    <div class="col-8" *ngIf="form.checkType === 'HTTP'">
-                        <label class="form-label" for="app-path">Health path</label>
-                        <input id="app-path" class="form-control" name="healthPath" placeholder="/" [(ngModel)]="form.healthPath"
-                               [class.is-invalid]="pathError">
-                        <div class="invalid-feedback">{{ pathError }}</div>
-                    </div>
-                </div>
-
-                <div *ngIf="form.checkType === 'HTTP'" class="mt-3">
-                    <label class="form-label" for="app-codes">Healthy status codes <span class="text-muted">(optional)</span></label>
-                    <input id="app-codes" class="form-control" name="healthyStatusCodes" placeholder="any 2xx/3xx"
-                           [(ngModel)]="form.healthyStatusCodes" [class.is-invalid]="codesError">
-                    <div class="invalid-feedback">{{ codesError }}</div>
-                    <div class="form-text">
-                        To check a backend behind a login, point the path at an API route and enter the code
-                        it answers with (e.g. <code>401</code>). A 502 from the proxy then means the backend is down.
-                    </div>
-                </div>
-
-                <div class="form-text" *ngIf="form.checkType === 'HTTP'">
-                    Healthy = an expected status within 2s. Anything else, or slow = Degraded. No connection = Stopped.
-                </div>
-                <div class="form-text" *ngIf="form.checkType === 'TCP'">
-                    Only checks that something is listening on the port. Can't detect a broken app.
-                </div>
-
+            <div class="field">
+                <label for="app-url">Public URL <span class="muted">(optional)</span></label>
+                <input id="app-url" class="input" name="url" placeholder="https://example.shahirjalal.com"
+                       [(ngModel)]="form.url" [class.invalid]="urlError">
+                <div class="error" *ngIf="urlError">{{ urlError }}</div>
             </div>
 
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" (click)="cancel.emit()">Cancel</button>
-                <button type="submit" class="btn btn-success" [disabled]="!valid || saving">
-                    {{ saving ? 'Saving...' : submitLabel }}
-                </button>
+            <div class="field">
+                <label for="app-desc">Description <span class="muted">(optional)</span></label>
+                <input id="app-desc" class="input" name="description" [(ngModel)]="form.description">
             </div>
 
-        </form>
-    </div>
+            <div class="field">
+                <span class="label">Check type</span>
+                <div class="seg" role="radiogroup" aria-label="Check type">
+                    <button type="button" role="radio" [attr.aria-checked]="form.checkType === 'HTTP'"
+                            [class.on]="form.checkType === 'HTTP'" (click)="form.checkType = 'HTTP'">HTTP request</button>
+                    <button type="button" role="radio" [attr.aria-checked]="form.checkType === 'TCP'"
+                            [class.on]="form.checkType === 'TCP'" (click)="form.checkType = 'TCP'">TCP port</button>
+                </div>
+            </div>
+
+            <div [class.field-row]="form.checkType === 'HTTP'">
+                <div class="field">
+                    <label for="app-port">Port</label>
+                    <input id="app-port" type="number" min="1" max="65535" class="input" name="port" [(ngModel)]="form.port" required>
+                </div>
+                <div class="field" *ngIf="form.checkType === 'HTTP'">
+                    <label for="app-path">Health path</label>
+                    <input id="app-path" class="input mono" name="healthPath" placeholder="/" [(ngModel)]="form.healthPath"
+                           [class.invalid]="pathError">
+                    <div class="error" *ngIf="pathError">{{ pathError }}</div>
+                </div>
+            </div>
+
+            <div class="field" *ngIf="form.checkType === 'HTTP'">
+                <label for="app-codes">Healthy status codes <span class="muted">(optional)</span></label>
+                <input id="app-codes" class="input mono" name="healthyStatusCodes" placeholder="any 2xx/3xx"
+                       [(ngModel)]="form.healthyStatusCodes" [class.invalid]="codesError">
+                <div class="error" *ngIf="codesError">{{ codesError }}</div>
+                <div class="hint">
+                    To check a backend behind a login, point the path at an API route and enter the code it answers
+                    with (e.g. <code>401</code>). A 502 from the proxy then means the backend is down.
+                </div>
+            </div>
+
+            <div class="hint field" *ngIf="form.checkType === 'HTTP'">
+                Healthy = an expected status within 2s. Anything else, or slow = Degraded. No connection = Down.
+            </div>
+            <div class="hint field" *ngIf="form.checkType === 'TCP'">
+                Only checks that something is listening on the port. Can't detect a broken app.
+            </div>
+
+            <label class="switch">
+                <input type="checkbox" name="publicVisible" [(ngModel)]="form.publicVisible">
+                <span class="track"></span>
+                Public: show to visitors who aren't logged in
+            </label>
+
+        </div>
+
+        <div class="modal-foot">
+            <button type="button" class="btn" (click)="cancel.emit()">Cancel</button>
+            <button type="submit" class="btn primary" [disabled]="!valid || saving">
+                {{ saving ? 'Saving…' : submitLabel }}
+            </button>
+        </div>
+
+    </form>
 </div>

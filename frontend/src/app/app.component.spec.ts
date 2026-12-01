@@ -17,24 +17,28 @@ describe('AppComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    httpMock.verify();
-  });
-
-  it('should create the app', () => {
+  /** Signs out the session check and answers the dashboard poll with empty data. */
+  function render() {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     httpMock.expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
-    expect(fixture.componentInstance).toBeTruthy();
+    httpMock.match(() => true).forEach(req => req.flush([]));
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('shows a login link and only the public pages when signed out', () => {
+    const page = render();
+    expect(page.textContent).toContain('Log in');
+    expect(page.textContent).toContain('Websites');
+    expect(page.textContent).not.toContain('Containers');
   });
 
-  it('shows a login link when signed out', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    fixture.detectChanges();
-    httpMock.expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Log in');
+  it('focuses search when "/" is pressed outside an input', () => {
+    const page = render();
+    document.body.appendChild(page);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '/' }));
+    expect(document.activeElement?.id).toBe('global-search');
+    page.remove();
   });
 });

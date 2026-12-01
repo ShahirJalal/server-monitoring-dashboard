@@ -41,7 +41,7 @@ describe('ApplicationService', () => {
 
   it('updateApplication PUTs to /api/applications/:id', () => {
 
-    const app: ApplicationRequest = { name: 'api', description: '', port: 8080, checkType: 'TCP', healthPath: '', healthyStatusCodes: '' };
+    const app: ApplicationRequest = { name: 'api', description: '', url: '', publicVisible: false, port: 8080, checkType: 'TCP', healthPath: '', healthyStatusCodes: '' };
 
     service.updateApplication(1, app).subscribe();
 
@@ -55,5 +55,20 @@ describe('ApplicationService', () => {
     const req = httpMock.expectOne('/api/applications/3/check');
     expect(req.request.method).toBe('POST');
     req.flush({ id: 3, name: 'api', description: '', port: 1, status: 'RUNNING' });
+  });
+
+  it('getRecentEvents passes the window and limit', () => {
+    service.getRecentEvents(168, 500).subscribe();
+    const req = httpMock.expectOne(r => r.url === '/api/applications/events');
+    expect(req.request.params.get('hours')).toBe('168');
+    expect(req.request.params.get('limit')).toBe('500');
+    req.flush([]);
+  });
+
+  it('getResponseTimes asks for the chosen range', () => {
+    service.getResponseTimes('7d').subscribe();
+    const req = httpMock.expectOne(r => r.url === '/api/applications/response-times');
+    expect(req.request.params.get('range')).toBe('7d');
+    req.flush({ range: '7d', bucketSeconds: 7200, buckets: [], slowest: [] });
   });
 });

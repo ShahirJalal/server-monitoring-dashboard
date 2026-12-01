@@ -22,6 +22,8 @@ export interface DockerContainer {
   /** 'healthy' | 'unhealthy' | 'starting', or null with no healthcheck defined. */
   health?: string | null;
   ports?: PortBinding[];
+  /** Docker Compose project, or null for a standalone container. */
+  project?: string | null;
 }
 
 export interface DockerUsage {

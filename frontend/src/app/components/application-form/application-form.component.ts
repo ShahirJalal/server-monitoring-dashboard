@@ -3,10 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApplicationRequest } from '../../models/application';
 
-/**
- * Add/edit dialog. Built on Bootstrap's modal CSS only (no Bootstrap JS in this
- * app), so it's shown/hidden with *ngIf by the parent.
- */
+/** Add/edit dialog, shown and hidden with *ngIf by the parent. */
 @Component({
   selector: 'app-application-form',
   standalone: true,
@@ -25,6 +22,8 @@ export class ApplicationFormComponent {
     this.form = {
       ...value,
       port: value.port || null,
+      url: value.url ?? '',
+      publicVisible: value.publicVisible ?? false,
       healthPath: value.healthPath ?? '',
       healthyStatusCodes: value.healthyStatusCodes ?? ''
     };
@@ -34,7 +33,13 @@ export class ApplicationFormComponent {
   @Output() cancel = new EventEmitter<void>();
 
   form: Omit<ApplicationRequest, 'port'> & { port: number | null } =
-    { name: '', description: '', port: null, checkType: 'HTTP', healthPath: '/', healthyStatusCodes: '' };
+    { name: '', description: '', url: '', publicVisible: false, port: null, checkType: 'HTTP', healthPath: '/', healthyStatusCodes: '' };
+
+  get urlError(): string | null {
+    const url = this.form.url?.trim() ?? '';
+    if (url === '') return null;
+    return /^https?:\/\/\S+$/.test(url) ? null : 'Must start with http:// or https://';
+  }
 
   get pathError(): string | null {
     const path = this.form.healthPath?.trim() ?? '';
@@ -54,6 +59,7 @@ export class ApplicationFormComponent {
     const port = Number(this.form.port ?? NaN);
     return this.form.name.trim() !== ''
       && Number.isInteger(port) && port >= 1 && port <= 65535
+      && this.urlError === null
       && this.pathError === null
       && this.codesError === null;
   }
@@ -63,6 +69,7 @@ export class ApplicationFormComponent {
     this.save.emit({
       ...this.form,
       name: this.form.name.trim(),
+      url: this.form.url?.trim() ?? '',
       port: Number(this.form.port),
       healthPath: this.form.checkType === 'HTTP' ? (this.form.healthPath?.trim() || '/') : '',
       healthyStatusCodes: this.form.checkType === 'HTTP' ? (this.form.healthyStatusCodes?.trim() ?? '') : ''

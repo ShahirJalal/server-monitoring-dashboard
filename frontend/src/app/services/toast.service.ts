@@ -9,12 +9,7 @@ export interface Toast {
   variant: ToastVariant;
 }
 
-/**
- * Minimal toast/notification store, rendered by ToastContainerComponent. Kept
- * framework-free (Bootstrap classes only) since Bootstrap is already the app's
- * only styling dependency -- PrimeNG's toast would need its own theme/animations
- * wiring the app doesn't otherwise use.
- */
+/** Minimal toast store, rendered by ToastContainerComponent. */
 @Injectable({
   providedIn: 'root'
 })
