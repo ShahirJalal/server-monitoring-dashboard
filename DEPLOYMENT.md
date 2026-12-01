@@ -180,7 +180,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
 
   backend:
     build:
@@ -193,7 +193,7 @@ services:
       SPRING_DATASOURCE_USERNAME: monitoring
       SPRING_DATASOURCE_PASSWORD: monitoring123
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
 
   frontend:
     build:
@@ -213,7 +213,8 @@ Pattern to reuse:
 - **`restart: unless-stopped`** on every service — survives host reboots without manual intervention.
 - **`depends_on`** encodes startup order (db → backend → frontend); note it only waits for the container to *start*, not for the app inside to be ready — for stricter ordering add healthchecks + `condition: service_healthy`.
 - Backend talks to Postgres via the **service name** (`postgres`) as hostname, on the **container** port (`5432`), not the host-mapped port (`5433`).
-- Host port mappings (`"5433:5432"`, `"8081:8081"`, `"4200:80"`) are only needed for direct/local access or debugging; the Cloudflare Tunnel (or any reverse proxy in front) only needs to reach the frontend's host port.
+- Host port mappings for Postgres and the backend are only needed for debugging on the server itself, so they're bound to `127.0.0.1`. **Docker writes its own iptables rules, so a plain `"5433:5432"` is open to the whole network regardless of ufw.** Only the frontend (`"4200:80"`) is published on all interfaces, because the Cloudflare Tunnel needs to reach it.
+- Each service has a `healthcheck`, and `depends_on: condition: service_healthy` starts them in order (Postgres, then backend, then frontend).
 - Credentials here are plaintext defaults suitable for a single-host home-lab setup. For anything internet-facing beyond a hobby project, move these into an `.env` file consumed via `env_file:` and/or Docker/Swarm secrets — see §8.
 
 **Optional read-only host access**, added when this project grew host-metrics and
@@ -223,12 +224,15 @@ Docker-container-list features:
     ...
     volumes:
       - /proc:/host/proc:ro
-      - /:/host/root:ro
+      - /var/lib/update-notifier:/host/update-notifier:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
 ```
 Pattern to reuse for any "monitor the host itself" feature: bind-mount the specific
-host paths a container needs to *read* (`/proc` for CPU/mem, `/` for disk usage,
-the Docker socket for container info), all `:ro`. This is the standard way
+host paths a container needs to *read* (`/proc` for CPU/mem, any directory on `/`
+for disk usage, the Docker socket for container info), all `:ro`. An earlier
+version mounted all of `/` just to read disk usage; mounting one small directory
+that lives on the same filesystem gives the same numbers without exposing the
+whole host. This is the standard way
 containerized monitoring tools (cAdvisor, node_exporter, Portainer agent) get host
 visibility — but be honest with yourself about what it grants: read access to the
 whole host filesystem, and via the Docker socket, the ability to inspect (not just

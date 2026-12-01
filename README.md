@@ -8,19 +8,28 @@ A full-stack CRUD dashboard for tracking the status of applications/services dep
 
 - List all tracked applications (public, no login required)
 - Add, edit, and delete an application (requires login)
-- Automated health checks: a scheduled job probes each app's port every 30s and
-  keeps its status in sync, instead of trusting a manually-set field
-- Status summary: live counts + a proportion bar across `RUNNING` / `STOPPED` / `UNKNOWN`
-- Uptime history per application (every status change is recorded, not just the
-  current state)
+- Automated health checks every 30s, per app either a **TCP** port check or an
+  **HTTP** check (`GET :port/healthPath`). HTTP checks can tell a broken app apart
+  from a stopped one: an error response or a reply slower than 2s is `DEGRADED`
+- "Check now" button to re-run an app's check immediately
+- Status summary: live counts, a proportion bar, and average 7-day uptime
+- Per-app 24h status strip (48 half-hour blocks), 7-day uptime %, and last response time
+- Status history per application and a "Recent events" feed across all apps, each
+  event recording what the check saw (e.g. `HTTP 503 in 2410ms`)
 - Push notifications (via ntfy.sh) when a tracked app's status changes
 - Host metrics: CPU / memory / disk / uptime for the server this is deployed on,
   with a warning banner when disk usage gets high
-- A live list of every Docker container running on the host
+- A live list of Docker containers, filtered to ones with a published port that
+  isn't tracked yet, with a **Track** button that pre-fills the Add form
+- Server health checks: database ports exposed on all interfaces, containers
+  without (or failing) healthchecks, pending Ubuntu updates, reclaimable Docker
+  build cache, disk usage
+- Notification status: a banner when ntfy alerts are off, and a test-alert button
+  when they're on
 - Search and sort the application list
 - Session-based login for a single admin account, backing all writes
 - REST API with full CRUD, validated request bodies, and JSON error responses
-- Status badges (`RUNNING` / `STOPPED` / `UNKNOWN`)
+- Status badges (`RUNNING` / `DEGRADED` / `STOPPED` / `UNKNOWN`)
 - Toast notifications for add/edit/delete/login feedback
 - Dockerized frontend (Nginx) and backend (Spring Boot)
 - Docker Compose orchestration with PostgreSQL
@@ -180,13 +189,15 @@ deployed on:
 ```yaml
 volumes:
   - /proc:/host/proc:ro
-  - /:/host/root:ro
+  - /var/lib/update-notifier:/host/update-notifier:ro
   - /var/run/docker.sock:/var/run/docker.sock:ro
 ```
 
-This is a real trust boundary, not a minor config detail: even read-only, a
-compromised backend container can read anything under the host filesystem and
-inspect any container on the box via the Docker API. If you'd rather not grant
+The update-notifier directory provides the pending-updates count, and since it
+lives on `/` it also gives disk usage, so the backend no longer needs the whole
+host filesystem mounted. The Docker socket is still a real trust boundary, not a
+minor config detail: even mounted read-only, it lets a compromised backend
+container inspect any container on the box via the Docker API. If you'd rather not grant
 that, comment out those three lines and the corresponding environment variables
 -- host metrics and the container list just come back empty, everything else
 (application tracking, health checks, auth) works exactly the same.
@@ -244,9 +255,14 @@ Runs on `http://localhost:8081`. Defaults (overridable via env vars) come from [
 | `ADMIN_PASSWORD`               | `admin123`                                       |
 | `CORS_ALLOWED_ORIGINS`         | `http://localhost:4200`                          |
 | `HEALTH_CHECK_INTERVAL_MS`     | `30000`                                          |
+| `HEALTH_CHECK_HOST`            | `localhost` (compose: `host.docker.internal`)    |
+| `HEALTH_CHECK_TIMEOUT_MS`      | `2000` (connect timeout; none = `STOPPED`)       |
+| `HEALTH_CHECK_HTTP_TIMEOUT_MS` | `5000` (no HTTP reply in time = `DEGRADED`)      |
+| `HEALTH_CHECK_SLOW_MS`         | `2000` (slower HTTP reply = `DEGRADED`)          |
 | `NTFY_TOPIC`                   | *(blank -- alerting disabled)*                   |
 | `HOST_PROC_PATH`               | `/host/proc`                                     |
-| `HOST_ROOT_PATH`               | `/host/root`                                     |
+| `HOST_ROOT_PATH`               | `/host/root` (any dir on the host's `/`, for disk usage) |
+| `UPDATES_FILE`                 | `/host/update-notifier/updates-available`        |
 | `DOCKER_SOCKET_PATH`           | `/var/run/docker.sock`                           |
 
 **Frontend**
