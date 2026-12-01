@@ -39,6 +39,7 @@ public class HealthCheckService {
     private final StatusEventRepository statusEventRepository;
     private final AlertService alertService;
     private final HealthProbe probe;
+    private final ResponseTimeService responseTimeService;
     private final String healthCheckHost;
 
     /** Probes run in parallel so one hung HTTP check can't hold up all the others. */
@@ -53,11 +54,13 @@ public class HealthCheckService {
             StatusEventRepository statusEventRepository,
             AlertService alertService,
             HealthProbe probe,
+            ResponseTimeService responseTimeService,
             @Value("${app.health-check.host:localhost}") String healthCheckHost) {
         this.repository = repository;
         this.statusEventRepository = statusEventRepository;
         this.alertService = alertService;
         this.probe = probe;
+        this.responseTimeService = responseTimeService;
         this.healthCheckHost = healthCheckHost;
     }
 
@@ -131,6 +134,7 @@ public class HealthCheckService {
 
         application.setLastResponseMs(result.responseMs());
         application.setLastCheckedAt(now);
+        responseTimeService.record(application.getId(), result.responseMs(), now);
     }
 
     @PreDestroy

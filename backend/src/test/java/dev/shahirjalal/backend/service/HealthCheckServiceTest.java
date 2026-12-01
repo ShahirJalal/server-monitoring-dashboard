@@ -35,11 +35,14 @@ class HealthCheckServiceTest {
     @Mock
     private HealthProbe probe;
 
+    @Mock
+    private ResponseTimeService responseTimeService;
+
     private HealthCheckService service;
 
     @BeforeEach
     void setUp() {
-        service = new HealthCheckService(repository, statusEventRepository, alertService, probe, "host.docker.internal");
+        service = new HealthCheckService(repository, statusEventRepository, alertService, probe, responseTimeService, "host.docker.internal");
     }
 
     @AfterEach
