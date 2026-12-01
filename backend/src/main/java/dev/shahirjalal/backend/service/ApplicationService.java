@@ -4,6 +4,7 @@ import dev.shahirjalal.backend.dto.ApplicationRequest;
 import dev.shahirjalal.backend.entity.ApplicationEntity;
 import dev.shahirjalal.backend.entity.StatusEvent;
 
+import java.time.Duration;
 import java.util.List;
 
 public interface ApplicationService {
@@ -20,6 +21,6 @@ public interface ApplicationService {
 
     List<StatusEvent> getHistory(Long id);
 
-    /** The latest status changes across all applications, newest first. */
-    List<StatusEvent> getRecentEvents();
+    /** Status changes across all applications within {@code window}, newest first. */
+    List<StatusEvent> getRecentEvents(Duration window, int limit);
 }

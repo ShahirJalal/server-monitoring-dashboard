@@ -25,6 +25,15 @@ public class ApplicationEntity {
 
     private String description;
 
+    /** Where people open the app, e.g. "https://bank.shahirjalal.com". Display only. */
+    private String url;
+
+    /**
+     * Whether visitors who aren't logged in can see this app. Nullable for rows that
+     * predate the column; null counts as private. Use {@link #shownPublicly()}.
+     */
+    private Boolean publicVisible;
+
     @Column(nullable = false)
     private Integer port;
 
@@ -60,6 +69,10 @@ public class ApplicationEntity {
 
     /** Last time the health check observed the status actually change. */
     private Instant lastStatusChangeAt;
+
+    public boolean shownPublicly() {
+        return Boolean.TRUE.equals(publicVisible);
+    }
 
     public CheckType effectiveCheckType() {
         return checkType == null ? CheckType.TCP : checkType;

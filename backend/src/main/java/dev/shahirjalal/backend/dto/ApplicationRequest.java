@@ -25,6 +25,14 @@ public class ApplicationRequest {
 
     private String description;
 
+    /** Optional public link, shown in the dashboard. */
+    @Size(max = 255, message = "URL must be at most 255 characters")
+    @Pattern(regexp = "^$|^https?://\\S+$", message = "URL must start with http:// or https://")
+    private String url;
+
+    /** Shown to visitors who aren't logged in. Defaults to false (private). */
+    private Boolean publicVisible;
+
     @NotNull(message = "Port is required")
     @Min(value = 1, message = "Port must be between 1 and 65535")
     @Max(value = 65535, message = "Port must be between 1 and 65535")

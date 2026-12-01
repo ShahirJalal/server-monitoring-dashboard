@@ -10,8 +10,11 @@ import dev.shahirjalal.backend.repository.ApplicationRepository;
 import dev.shahirjalal.backend.repository.StatusEventRepository;
 import dev.shahirjalal.backend.service.ApplicationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -39,6 +42,8 @@ public class ApplicationServiceImpl implements ApplicationService {
         ApplicationEntity application = ApplicationEntity.builder()
                 .name(request.getName())
                 .description(request.getDescription())
+                .url(blankToNull(request.getUrl()))
+                .publicVisible(Boolean.TRUE.equals(request.getPublicVisible()))
                 .port(request.getPort())
                 .checkType(request.getCheckType() != null ? request.getCheckType() : CheckType.TCP)
                 .healthPath(normalizePath(request.getHealthPath()))
@@ -64,6 +69,10 @@ public class ApplicationServiceImpl implements ApplicationService {
 
         existing.setName(request.getName());
         existing.setDescription(request.getDescription());
+        existing.setUrl(blankToNull(request.getUrl()));
+        if (request.getPublicVisible() != null) {
+            existing.setPublicVisible(request.getPublicVisible());
+        }
         existing.setPort(request.getPort());
         existing.setCheckType(checkType);
         existing.setHealthPath(healthPath);
@@ -94,8 +103,9 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Override
-    public List<StatusEvent> getRecentEvents() {
-        return statusEventRepository.findTop20ByOrderByOccurredAtDesc();
+    public List<StatusEvent> getRecentEvents(Duration window, int limit) {
+        return statusEventRepository.findByOccurredAtAfterOrderByOccurredAtDesc(
+                Instant.now().minus(window), PageRequest.of(0, limit));
     }
 
     /** " 401, 403 " -> "401,403"; blank -> null. */
@@ -104,7 +114,11 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     private static String normalizePath(String path) {
-        return path == null || path.isBlank() ? null : path.trim();
+        return blankToNull(path);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @Override

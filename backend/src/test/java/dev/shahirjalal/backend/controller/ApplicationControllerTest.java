@@ -6,9 +6,12 @@ import dev.shahirjalal.backend.dto.ApplicationRequest;
 import dev.shahirjalal.backend.entity.ApplicationEntity;
 import dev.shahirjalal.backend.enums.Status;
 import dev.shahirjalal.backend.exception.NotFoundException;
+import dev.shahirjalal.backend.dto.ResponseTimes;
 import dev.shahirjalal.backend.dto.UptimeSummary;
+import dev.shahirjalal.backend.entity.StatusEvent;
 import dev.shahirjalal.backend.service.ApplicationService;
 import dev.shahirjalal.backend.service.HealthCheckService;
+import dev.shahirjalal.backend.service.ResponseTimeService;
 import dev.shahirjalal.backend.service.UptimeService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +21,9 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -46,10 +51,91 @@ class ApplicationControllerTest {
     @MockitoBean
     private HealthCheckService healthCheckService;
 
+    @MockitoBean
+    private ResponseTimeService responseTimeService;
+
+    private static final ApplicationEntity PUBLIC_APP = ApplicationEntity.builder()
+            .id(1L).name("portfolio").port(8085).status(Status.RUNNING).publicVisible(true).build();
+    private static final ApplicationEntity PRIVATE_APP = ApplicationEntity.builder()
+            .id(2L).name("jenkins").port(8087).status(Status.RUNNING).publicVisible(false).build();
+
+    @Test
+    void visitors_onlySeePublicApplications() throws Exception {
+
+        when(applicationService.findAll()).thenReturn(List.of(PUBLIC_APP, PRIVATE_APP));
+
+        mockMvc.perform(get("/api/applications"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("portfolio"));
+    }
+
+    @Test
+    @WithMockUser
+    void admins_seeEveryApplication() throws Exception {
+
+        when(applicationService.findAll()).thenReturn(List.of(PUBLIC_APP, PRIVATE_APP));
+
+        mockMvc.perform(get("/api/applications"))
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void visitors_get404ForPrivateApplication_andItsHistory() throws Exception {
+
+        when(applicationService.findById(2L)).thenReturn(PRIVATE_APP);
+
+        mockMvc.perform(get("/api/applications/2")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/applications/2/history")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void visitors_onlySeeEventsOfPublicApplications() throws Exception {
+
+        when(applicationService.findAll()).thenReturn(List.of(PUBLIC_APP, PRIVATE_APP));
+        when(applicationService.getRecentEvents(any(), eq(50))).thenReturn(List.of(
+                StatusEvent.builder().id(1L).applicationId(1L).applicationName("portfolio")
+                        .oldStatus(Status.RUNNING).newStatus(Status.DEGRADED).occurredAt(Instant.now()).build(),
+                StatusEvent.builder().id(2L).applicationId(2L).applicationName("jenkins")
+                        .oldStatus(Status.RUNNING).newStatus(Status.STOPPED).occurredAt(Instant.now()).build()));
+
+        mockMvc.perform(get("/api/applications/events"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].applicationName").value("portfolio"));
+    }
+
+    @Test
+    void events_rejectsOutOfRangeWindow() throws Exception {
+
+        mockMvc.perform(get("/api/applications/events").param("hours", "1000"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void responseTimes_visitorsOnlyGetPublicIds() throws Exception {
+
+        when(applicationService.findAll()).thenReturn(List.of(PUBLIC_APP, PRIVATE_APP));
+        when(responseTimeService.get(ResponseTimeService.Range.HOUR, Set.of(1L)))
+                .thenReturn(new ResponseTimes("1h", 60, List.of(), List.of()));
+
+        mockMvc.perform(get("/api/applications/response-times").param("range", "1h"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.range").value("1h"));
+    }
+
+    @Test
+    void checkAll_withoutAuth_isRejected() throws Exception {
+
+        mockMvc.perform(post("/api/applications/check-all").with(csrf()))
+                .andExpect(status().isUnauthorized());
+    }
+
     @Test
     void uptime_isPublic() throws Exception {
 
-        when(uptimeService.summarizeAll()).thenReturn(List.of(
+        when(applicationService.findAll()).thenReturn(List.of(PUBLIC_APP));
+        when(uptimeService.summarize(List.of(PUBLIC_APP))).thenReturn(List.of(
                 new UptimeSummary(1L, 99.5, java.util.Collections.nCopies(48, Status.RUNNING))));
 
         mockMvc.perform(get("/api/applications/uptime"))
@@ -112,12 +198,11 @@ class ApplicationControllerTest {
     @Test
     void getAll_isPublic_noAuthRequired() throws Exception {
 
-        when(applicationService.findAll()).thenReturn(List.of(
-                ApplicationEntity.builder().id(1L).name("api").port(8080).status(Status.RUNNING).build()));
+        when(applicationService.findAll()).thenReturn(List.of(PUBLIC_APP));
 
         mockMvc.perform(get("/api/applications"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("api"));
+                .andExpect(jsonPath("$[0].name").value("portfolio"));
     }
 
     @Test

@@ -75,6 +75,37 @@ class ApplicationServiceImplTest {
     }
 
     @Test
+    void save_isPrivateByDefault_andKeepsUrl() {
+
+        ApplicationRequest request = new ApplicationRequest();
+        request.setName("bank");
+        request.setPort(8090);
+        request.setUrl(" https://bank.shahirjalal.com ");
+
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApplicationEntity saved = service.save(request);
+
+        assertThat(saved.shownPublicly()).isFalse();
+        assertThat(saved.getUrl()).isEqualTo("https://bank.shahirjalal.com");
+    }
+
+    @Test
+    void update_withoutVisibility_keepsExistingVisibility() {
+
+        ApplicationEntity existing = ApplicationEntity.builder()
+                .id(1L).name("bank").port(8090).status(Status.RUNNING).publicVisible(true).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApplicationRequest request = new ApplicationRequest();
+        request.setName("bank");
+        request.setPort(8090);
+
+        assertThat(service.update(1L, request).shownPublicly()).isTrue();
+    }
+
+    @Test
     void update_missing_throwsNotFound_andNeverSaves() {
 
         when(repository.findById(5L)).thenReturn(Optional.empty());

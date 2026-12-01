@@ -4,7 +4,6 @@ import dev.shahirjalal.backend.dto.UptimeSummary;
 import dev.shahirjalal.backend.entity.ApplicationEntity;
 import dev.shahirjalal.backend.entity.StatusEvent;
 import dev.shahirjalal.backend.enums.Status;
-import dev.shahirjalal.backend.repository.ApplicationRepository;
 import dev.shahirjalal.backend.repository.StatusEventRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,10 +28,9 @@ public class UptimeService {
     static final Duration STRIP_WINDOW = Duration.ofHours(24);
     static final int STRIP_BUCKETS = 48;
 
-    private final ApplicationRepository applicationRepository;
     private final StatusEventRepository statusEventRepository;
 
-    public List<UptimeSummary> summarizeAll() {
+    public List<UptimeSummary> summarize(List<ApplicationEntity> applications) {
 
         Instant now = Instant.now();
         Instant windowStart = now.minus(UPTIME_WINDOW);
@@ -42,7 +40,7 @@ public class UptimeService {
                 .collect(Collectors.groupingBy(StatusEvent::getApplicationId));
 
         List<UptimeSummary> summaries = new ArrayList<>();
-        for (ApplicationEntity app : applicationRepository.findAll()) {
+        for (ApplicationEntity app : applications) {
             Status initial = statusEventRepository
                     .findFirstByApplicationIdAndOccurredAtLessThanEqualOrderByOccurredAtDesc(app.getId(), windowStart)
                     .map(StatusEvent::getNewStatus)
