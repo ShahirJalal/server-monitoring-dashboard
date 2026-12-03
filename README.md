@@ -20,6 +20,9 @@ A full-stack CRUD dashboard for tracking the status of applications/services dep
   uptime, average response, incidents), and a p50/p95 response-time chart over
   1h / 24h / 7d (one sample per app per minute, kept for 7 days)
 - "Check all now" button
+- Each site's favicon next to its name, fetched and cached (24h) by the backend so the
+  page's CSP stays `img-src 'self'`; sites without one (or still on Angular's stock
+  icon) get a coloured initial
 - Per-app 24h status strip (48 half-hour blocks), 7-day uptime %, and last response time
 - Status history per application and a "Recent events" feed across all apps, each
   event recording what the check saw (e.g. `HTTP 503 in 2410ms`)
@@ -155,6 +158,7 @@ same public-read rule as the rest of `/api/applications`):
 | Method | Path                              | Description                          |
 |--------|------------------------------------|---------------------------------------|
 | GET    | `/api/applications/{id}/history`   | Last 20 status changes for an app     |
+| GET    | `/api/applications/{id}/favicon`   | The site's favicon, or 404 if it has none |
 | GET    | `/api/applications/uptime`         | 7-day uptime + 24h strip per app      |
 | GET    | `/api/applications/events?hours=&limit=` | Status changes, newest first (max 168h / 500) |
 | GET    | `/api/applications/response-times?range=1h\|24h\|7d` | p50/p95 buckets + slowest apps |

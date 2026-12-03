@@ -54,7 +54,7 @@
                         tabindex="0" (keydown.enter)="toggle(app)" [attr.aria-expanded]="expandedId === app.id">
                         <td>
                             <div class="app-cell">
-                                <app-avatar [name]="app.name"></app-avatar>
+                                <app-avatar [name]="app.name" [appId]="app.id" [url]="app.url"></app-avatar>
                                 <div>
                                     <div class="app-name">{{ app.name }}</div>
                                     <div class="app-host">

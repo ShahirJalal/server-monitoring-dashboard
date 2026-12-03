@@ -185,7 +185,7 @@
             <ul class="list">
                 @for (row of slowest; track row.app.id) {
                     <li style="align-items:center">
-                        <app-avatar [name]="row.app.name" [small]="true"></app-avatar>
+                        <app-avatar [name]="row.app.name" [appId]="row.app.id" [url]="row.app.url" [small]="true"></app-avatar>
                         <div class="grow">{{ row.app.name }}</div>
                         <span class="mono">{{ row.p95 }} ms</span>
                     </li>
