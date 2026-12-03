@@ -10,6 +10,7 @@ import dev.shahirjalal.backend.dto.ResponseTimes;
 import dev.shahirjalal.backend.dto.UptimeSummary;
 import dev.shahirjalal.backend.entity.StatusEvent;
 import dev.shahirjalal.backend.service.ApplicationService;
+import dev.shahirjalal.backend.service.FaviconService;
 import dev.shahirjalal.backend.service.HealthCheckService;
 import dev.shahirjalal.backend.service.ResponseTimeService;
 import dev.shahirjalal.backend.service.UptimeService;
@@ -23,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -53,6 +55,9 @@ class ApplicationControllerTest {
 
     @MockitoBean
     private ResponseTimeService responseTimeService;
+
+    @MockitoBean
+    private FaviconService faviconService;
 
     private static final ApplicationEntity PUBLIC_APP = ApplicationEntity.builder()
             .id(1L).name("portfolio").port(8085).status(Status.RUNNING).publicVisible(true).build();
@@ -284,5 +289,42 @@ class ApplicationControllerTest {
 
         mockMvc.perform(delete("/api/applications/1").with(csrf()))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void favicon_isServedSandboxedAndPrivatelyCached() throws Exception {
+
+        ApplicationEntity app = ApplicationEntity.builder()
+                .id(1L).name("portfolio").port(8085).url("https://example.com").publicVisible(true).build();
+        when(applicationService.findById(1L)).thenReturn(app);
+        when(faviconService.get("https://example.com"))
+                .thenReturn(Optional.of(new FaviconService.Favicon(new byte[]{1, 2}, "image/svg+xml")));
+
+        mockMvc.perform(get("/api/applications/1/favicon"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/svg+xml"))
+                .andExpect(content().bytes(new byte[]{1, 2}))
+                .andExpect(header().string("Cache-Control", "max-age=86400, private"))
+                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("sandbox")));
+    }
+
+    @Test
+    void favicon_missingIsA404() throws Exception {
+
+        when(applicationService.findById(1L)).thenReturn(PUBLIC_APP);
+        when(faviconService.get(any())).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/applications/1/favicon"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void favicon_ofAPrivateAppIsHiddenFromVisitors() throws Exception {
+
+        when(applicationService.findById(2L)).thenReturn(PRIVATE_APP);
+
+        mockMvc.perform(get("/api/applications/2/favicon"))
+                .andExpect(status().isNotFound());
+        org.mockito.Mockito.verifyNoInteractions(faviconService);
     }
 }

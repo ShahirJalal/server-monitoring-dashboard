@@ -7,12 +7,16 @@ import dev.shahirjalal.backend.entity.ApplicationEntity;
 import dev.shahirjalal.backend.entity.StatusEvent;
 import dev.shahirjalal.backend.exception.NotFoundException;
 import dev.shahirjalal.backend.service.ApplicationService;
+import dev.shahirjalal.backend.service.FaviconService;
 import dev.shahirjalal.backend.service.HealthCheckService;
 import dev.shahirjalal.backend.service.ResponseTimeService;
 import dev.shahirjalal.backend.service.UptimeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -39,6 +43,7 @@ public class ApplicationController {
     private final UptimeService uptimeService;
     private final HealthCheckService healthCheckService;
     private final ResponseTimeService responseTimeService;
+    private final FaviconService faviconService;
 
     @GetMapping
     public List<ApplicationEntity> getAllApplications(Authentication auth) {
@@ -92,6 +97,27 @@ public class ApplicationController {
     @GetMapping("/{id}")
     public ApplicationEntity getApplication(@PathVariable Long id, Authentication auth) {
         return requireVisible(id, auth);
+    }
+
+    /**
+     * The site's favicon, fetched and cached by the server. The bytes come from
+     * another site, so they're served with a sandboxing CSP: an SVG opened directly
+     * can't run script on this origin. "private" keeps shared caches (Cloudflare)
+     * from handing a private app's icon to a visitor.
+     */
+    @GetMapping("/{id}/favicon")
+    public ResponseEntity<byte[]> getFavicon(@PathVariable Long id, Authentication auth) {
+        ApplicationEntity application = requireVisible(id, auth);
+        return faviconService.get(application.getUrl())
+                .map(icon -> ResponseEntity.ok()
+                        .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+                        .contentType(MediaType.parseMediaType(icon.contentType()))
+                        .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(icon.data()))
+                .orElseGet(() -> ResponseEntity.notFound()
+                        .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+                        .build());
     }
 
     @GetMapping("/{id}/history")
