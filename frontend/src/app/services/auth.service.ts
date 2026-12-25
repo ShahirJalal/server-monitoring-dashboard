@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, ReplaySubject, catchError, finalize, of, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { ConfigService } from './config.service';
 
 export interface AuthUser {
   username: string;
@@ -23,7 +24,7 @@ export class AuthService {
   private sessionCheckedSubject = new ReplaySubject<void>(1);
   sessionChecked$ = this.sessionCheckedSubject.asObservable();
 
-  constructor(private http: HttpClient) { }
+  constructor(private http: HttpClient, private config: ConfigService) { }
 
   get currentUser(): AuthUser | null {
     return this.currentUserSubject.value;
@@ -35,7 +36,9 @@ export class AuthService {
 
   /** Call once on app startup to pick up an existing session cookie, if any. */
   restoreSession(): Observable<AuthUser | null> {
-    return this.http.get<AuthUser>(`${this.apiUrl}/me`).pipe(
+    // The public deployment has no accounts, so there's no session to look for.
+    const session$: Observable<AuthUser | null> = this.config.publicMode ? of(null) : this.http.get<AuthUser>(`${this.apiUrl}/me`);
+    return session$.pipe(
       tap(user => this.currentUserSubject.next(user)),
       catchError(() => {
         this.currentUserSubject.next(null);

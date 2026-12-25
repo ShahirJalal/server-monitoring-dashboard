@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 
 import { AuthService } from './auth.service';
+import { ConfigService } from './config.service';
 
 describe('AuthService', () => {
 
@@ -56,6 +57,16 @@ describe('AuthService', () => {
     service.logout().subscribe();
     httpMock.expectOne('/api/auth/logout').flush(null);
 
+    expect(service.isLoggedIn).toBeFalse();
+  });
+
+  it('restoreSession skips the server in public mode', () => {
+
+    spyOnProperty(TestBed.inject(ConfigService), 'publicMode').and.returnValue(true);
+
+    service.restoreSession().subscribe(user => expect(user).toBeNull());
+
+    httpMock.expectNone('/api/auth/me');
     expect(service.isLoggedIn).toBeFalse();
   });
 });
