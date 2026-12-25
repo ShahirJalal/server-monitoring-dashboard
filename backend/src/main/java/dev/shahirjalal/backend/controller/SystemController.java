@@ -9,6 +9,7 @@ import dev.shahirjalal.backend.service.DockerClientService;
 import dev.shahirjalal.backend.service.HostMetricsService;
 import dev.shahirjalal.backend.service.ServerChecksService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,6 +24,7 @@ import java.util.List;
  * behind login (SecurityConfig's default-deny) -- CPU/memory/disk/uptime and a list
  * of every container on the host are more sensitive than "is app X reachable".
  */
+@Profile("!public")
 @RestController
 @RequestMapping("/api/system")
 @RequiredArgsConstructor

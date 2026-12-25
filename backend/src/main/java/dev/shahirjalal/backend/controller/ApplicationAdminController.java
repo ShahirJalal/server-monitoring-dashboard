@@ -6,6 +6,7 @@ import dev.shahirjalal.backend.service.ApplicationService;
 import dev.shahirjalal.backend.service.HealthCheckService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,6 +17,7 @@ import java.util.List;
  * (SecurityConfig's default-deny), and it's kept apart from the read-only
  * {@link ApplicationController} so the public deployment can leave it out entirely.
  */
+@Profile("!public")
 @RestController
 @RequestMapping("/api/applications")
 @RequiredArgsConstructor

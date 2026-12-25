@@ -6,6 +6,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.List;
  */
 @Slf4j
 @Component
+@Profile("!public")
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class EnumConstraintCleanup implements ApplicationRunner {
 
