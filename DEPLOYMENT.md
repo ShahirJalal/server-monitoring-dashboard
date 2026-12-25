@@ -469,7 +469,10 @@ Reuse checklist for a new service:
 Not committed to the repo (configured on the host, outside version control),
 but part of the deployment pattern:
 - A `cloudflared` tunnel runs on the same Ubuntu host as the Compose stack.
-- It maps a public hostname (`dashboard.shahirjalal.com`) to the frontend's local port (`4200`).
+- It maps two hostnames to two frontends:
+  - `dashboard.shahirjalal.com` → `http://localhost:4210` (`frontend-public`, the read-only status page for visitors).
+  - `dashboard.shahirjalal.dev` → `http://localhost:4200` (`frontend`, the admin dashboard), protected by a Cloudflare Access app so only the owner's email gets through.
+- The public hostname needs no Access rules of its own: `frontend-public` only proxies `GET`s to `backend-public`, which has no login or admin endpoints to protect.
 - No inbound firewall ports are opened on the home network/router — outbound-only connection from `cloudflared` to Cloudflare's edge.
 - TLS termination happens at Cloudflare's edge; the tunnel-to-origin hop is plain HTTP over the tunnel.
 

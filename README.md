@@ -75,25 +75,33 @@ A full-stack CRUD dashboard for tracking the status of applications/services dep
 ## Architecture
 
 ```
-Internet
-    │
-    ▼
-Cloudflare Tunnel  (dashboard.shahirjalal.com)
-    │
-    ▼
-Ubuntu home server
-    │
-    ▼
-Angular (served by Nginx, port 4200 → container port 80)
-    │
-   /api  (proxied by Nginx)
-    │
-    ▼
-Spring Boot (port 8081)
-    │
-    ▼
-PostgreSQL (port 5433 → container port 5432)
+                   Internet
+                      │
+                      ▼
+               Cloudflare Tunnel
+          ┌───────────┴─────────────┐
+dashboard.shahirjalal.com    dashboard.shahirjalal.dev
+     (public, anyone)        (admin, behind Cloudflare Access)
+          │                         │
+          ▼                         ▼
+ frontend-public :4210         frontend :4200
+ (Nginx, GET only)             (Nginx)
+          │ /api                    │ /api
+          ▼                         ▼
+ backend-public                backend :8081
+ (profile "public",            (admin login, health checks,
+  read-only)                    Docker socket, host metrics)
+          │                         │
+          ▼                         ▼
+     role dashboard_public    role monitoring
+     (SELECT, row-level             │
+      security)                     │
+          └──────────┬──────────────┘
+                     ▼
+            PostgreSQL :5433
 ```
+
+See [Public status page](#public-status-page) for how the two halves are kept apart.
 
 ---
 
@@ -192,6 +200,35 @@ so the dashboard can be shared as a read-only status page.
 
 ---
 
+## Public status page
+
+The portfolio link (`dashboard.shahirjalal.com`) serves a separate, read-only
+copy of the dashboard, so visitors see real data without being anywhere near
+the admin side:
+
+- **Its own containers.** `backend-public` runs the same jar with the `public`
+  Spring profile: only `GET /api/applications/**` and `/actuator/health` exist,
+  everything else is a `404`. No login, no scheduled jobs, no host mounts or
+  Docker socket. `frontend-public` is the same Angular build with a
+  `config.json` that turns on public mode (no login button or admin pages), and
+  its Nginx refuses anything but `GET` on `/api`.
+- **A read-only database role.** On startup the admin backend creates
+  `dashboard_public` (password from `PUBLIC_DB_PASSWORD`). It can only `SELECT`,
+  and Postgres row-level security limits it to apps marked `publicVisible` and
+  their history, so even a bug in the public backend can't read private apps or
+  write anything.
+- **Locked-down containers.** Read-only filesystems, all Linux capabilities
+  dropped except what Nginx needs to start, memory limits, and internal Docker
+  networks with no route to the internet. Port `4210` is bound to `127.0.0.1`
+  for the Cloudflare Tunnel only.
+- Visitors also never get ports, check paths or other check settings: the API
+  returns a trimmed view of each app to anyone who isn't logged in.
+
+The admin dashboard (`dashboard.shahirjalal.dev`, port `4200`) sits behind
+Cloudflare Access.
+
+---
+
 ## System Monitoring & Alerting
 
 Beyond tracking individual applications, the dashboard can see the host it's
@@ -241,8 +278,8 @@ cd backend
 ./mvnw clean package -DskipTests
 cd ..
 
-# 2. Copy .env.example to .env and set an admin password (required --
-#    compose won't start without ADMIN_PASSWORD)
+# 2. Copy .env.example to .env and set ADMIN_PASSWORD and PUBLIC_DB_PASSWORD
+#    (both required -- compose won't start without them)
 cp .env.example .env
 
 # 3. Build and start everything
@@ -252,6 +289,7 @@ docker compose up --build
 | Service  | URL                          |
 |----------|-------------------------------|
 | Frontend | http://localhost:4200         |
+| Public status page | http://localhost:4210 |
 | Backend  | http://localhost:8081/api     |
 | Postgres | localhost:5433 (db `monitoring`) |
 
@@ -316,7 +354,7 @@ The [Jenkinsfile](Jenkinsfile) runs on a `home-server` agent and, on each build:
    Chrome/Chromium on the agent)
 6. Redeploys via `docker compose down && docker compose up --build -d`
 
-The `home-server` agent is an Ubuntu box running the Docker Compose stack directly; a Cloudflare Tunnel exposes it publicly at [dashboard.shahirjalal.com](https://dashboard.shahirjalal.com) without opening any inbound ports.
+The `home-server` agent is an Ubuntu box running the Docker Compose stack directly; a Cloudflare Tunnel exposes it without opening any inbound ports: the public status page at [dashboard.shahirjalal.com](https://dashboard.shahirjalal.com), and the admin dashboard at `dashboard.shahirjalal.dev` behind Cloudflare Access.
 
 ---
 
