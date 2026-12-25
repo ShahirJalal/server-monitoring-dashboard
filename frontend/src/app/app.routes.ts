@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard } from './guards/admin.guard';
+import { adminGuard, loginGuard } from './guards/admin.guard';
 import { LoginComponent } from './components/login/login.component';
 import { OverviewComponent } from './pages/overview/overview.component';
 import { WebsitesComponent } from './pages/websites/websites.component';
@@ -27,6 +27,6 @@ export const routes: Routes = [
     path: 'notifications', component: NotificationsComponent, canActivate: [adminGuard],
     title: 'Notifications · Server Monitor', data: { crumb: 'Notifications' }
   },
-  { path: 'login', component: LoginComponent, title: 'Log in · Server Monitor', data: { crumb: 'Log in' } },
+  { path: 'login', component: LoginComponent, canActivate: [loginGuard], title: 'Log in · Server Monitor', data: { crumb: 'Log in' } },
   { path: '**', redirectTo: '' }
 ];

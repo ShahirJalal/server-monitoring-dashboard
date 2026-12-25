@@ -7,6 +7,7 @@ import { StatusEvent } from '../../models/status-event';
 import { DockerUsage, HostMetrics, ServerCheck } from '../../models/system';
 import { ApplicationService } from '../../services/application.service';
 import { AuthService } from '../../services/auth.service';
+import { ConfigService } from '../../services/config.service';
 import { DashboardData, DashboardDataService } from '../../services/dashboard-data.service';
 import { SystemService } from '../../services/system.service';
 import { ToastService } from '../../services/toast.service';
@@ -107,6 +108,7 @@ export class OverviewComponent implements OnInit, OnDestroy {
 
   constructor(
     public authService: AuthService,
+    public config: ConfigService,
     private dashboard: DashboardDataService,
     private applicationService: ApplicationService,
     private systemService: SystemService,

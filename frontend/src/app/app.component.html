@@ -81,7 +81,7 @@
             @if (authService.currentUser; as user) {
                 <span class="avatar" [title]="'Signed in as ' + user.username">{{ user.username.charAt(0).toUpperCase() }}</span>
                 <button class="btn sm" (click)="logout()"><app-icon name="logout" [size]="14"></app-icon><span class="hide-sm">Log out</span></button>
-            } @else {
+            } @else if (!config.publicMode) {
                 <a class="btn sm" routerLink="/login">Log in</a>
             }
         </header>

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Observable, Subscription, catchError, filter, map, of, startWith, switchMap, timer } from 'rxjs';
 import { AuthService } from './services/auth.service';
+import { ConfigService } from './services/config.service';
 import { ToastService } from './services/toast.service';
 import { DashboardDataService } from './services/dashboard-data.service';
 import { SystemService } from './services/system.service';
@@ -36,6 +37,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   constructor(
     public authService: AuthService,
+    public config: ConfigService,
     public themeService: ThemeService,
     public data: DashboardDataService,
     private systemService: SystemService,

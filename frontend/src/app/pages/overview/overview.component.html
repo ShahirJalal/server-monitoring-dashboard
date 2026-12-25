@@ -195,6 +195,8 @@
             </ul>
         </div>
     </div>
+} @else if (config.publicMode) {
+    <p class="muted small">This is the public status page.</p>
 } @else {
     <p class="muted small">This is the public status page. <a routerLink="/login">Log in</a> to see server details.</p>
 }
