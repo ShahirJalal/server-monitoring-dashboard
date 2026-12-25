@@ -76,6 +76,39 @@ class ApplicationControllerTest {
     }
 
     @Test
+    void visitors_dontSeePortsOrCheckSettings() throws Exception {
+
+        ApplicationEntity app = ApplicationEntity.builder()
+                .id(1L).name("portfolio").port(8085).status(Status.RUNNING).publicVisible(true)
+                .healthPath("/api/health").healthyStatusCodes("401").lastResponseMs(12).build();
+        when(applicationService.findAll()).thenReturn(List.of(app));
+        when(applicationService.findById(1L)).thenReturn(app);
+
+        mockMvc.perform(get("/api/applications"))
+                .andExpect(jsonPath("$[0].name").value("portfolio"))
+                .andExpect(jsonPath("$[0].lastResponseMs").value(12))
+                .andExpect(jsonPath("$[0].port").doesNotExist())
+                .andExpect(jsonPath("$[0].healthPath").doesNotExist())
+                .andExpect(jsonPath("$[0].healthyStatusCodes").doesNotExist())
+                .andExpect(jsonPath("$[0].publicVisible").doesNotExist());
+
+        mockMvc.perform(get("/api/applications/1"))
+                .andExpect(jsonPath("$.name").value("portfolio"))
+                .andExpect(jsonPath("$.port").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser
+    void admins_stillGetFullRows() throws Exception {
+
+        when(applicationService.findAll()).thenReturn(List.of(PUBLIC_APP));
+
+        mockMvc.perform(get("/api/applications"))
+                .andExpect(jsonPath("$[0].port").value(8085))
+                .andExpect(jsonPath("$[0].publicVisible").value(true));
+    }
+
+    @Test
     @WithMockUser
     void admins_seeEveryApplication() throws Exception {
 

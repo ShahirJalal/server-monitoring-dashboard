@@ -1,6 +1,7 @@
 package dev.shahirjalal.backend.controller;
 
 import dev.shahirjalal.backend.dto.ApplicationRequest;
+import dev.shahirjalal.backend.dto.PublicApplicationView;
 import dev.shahirjalal.backend.dto.ResponseTimes;
 import dev.shahirjalal.backend.dto.UptimeSummary;
 import dev.shahirjalal.backend.entity.ApplicationEntity;
@@ -45,9 +46,11 @@ public class ApplicationController {
     private final ResponseTimeService responseTimeService;
     private final FaviconService faviconService;
 
+    /** Admins get the full rows (the edit form needs them); visitors get {@link PublicApplicationView}. */
     @GetMapping
-    public List<ApplicationEntity> getAllApplications(Authentication auth) {
-        return visibleApplications(auth);
+    public List<?> getAllApplications(Authentication auth) {
+        List<ApplicationEntity> applications = visibleApplications(auth);
+        return isAdmin(auth) ? applications : applications.stream().map(PublicApplicationView::of).toList();
     }
 
     /** 7-day uptime and a 24h status strip for every visible application. */
@@ -95,8 +98,9 @@ public class ApplicationController {
     }
 
     @GetMapping("/{id}")
-    public ApplicationEntity getApplication(@PathVariable Long id, Authentication auth) {
-        return requireVisible(id, auth);
+    public Object getApplication(@PathVariable Long id, Authentication auth) {
+        ApplicationEntity application = requireVisible(id, auth);
+        return isAdmin(auth) ? application : PublicApplicationView.of(application);
     }
 
     /**
