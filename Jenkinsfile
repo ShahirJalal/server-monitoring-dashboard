@@ -63,8 +63,16 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                sh loadEnv + 'docker compose down'
-                sh loadEnv + 'docker compose up --build -d'
+                // Build every image first, one at a time, while the old stack keeps
+                // serving. Building them all in parallel once crashed the Docker
+                // daemon (a BuildKit bug), taking every container on the host down.
+                sh loadEnv + '''
+                    for service in $(docker compose config --services); do
+                        docker compose build "$service"
+                    done
+                '''
+                // Then swap in the new containers; only this step is downtime.
+                sh loadEnv + 'docker compose up -d --no-build --remove-orphans'
                 // Build cache grows with every deploy of every project on this host
                 // (it was ~12 GB). Keep the last week's layers so rebuilds stay fast.
                 sh 'docker builder prune -f --filter until=168h'
