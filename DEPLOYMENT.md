@@ -176,7 +176,7 @@ services:
     environment:
       POSTGRES_DB: monitoring
       POSTGRES_USER: monitoring
-      POSTGRES_PASSWORD: monitoring123
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set (see .env.example)}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     ports:
@@ -191,7 +191,7 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/monitoring
       SPRING_DATASOURCE_USERNAME: monitoring
-      SPRING_DATASOURCE_PASSWORD: monitoring123
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set (see .env.example)}
     ports:
       - "127.0.0.1:8081:8081"
 
